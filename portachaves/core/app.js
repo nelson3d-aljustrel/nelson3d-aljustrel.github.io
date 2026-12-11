@@ -4,11 +4,11 @@ import { OrbitControls } from '../vendor/OrbitControls.js';
 import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
 import Module from '../vendor/manifold.js';
 import * as opentype from '../vendor/opentype.mjs';
-import { runModel, folgas } from './build.js?v=1.3.1';
-import { build3MF, buildSTL, partesParaExportar } from './export.js?v=1.3.1';
-import { cilindroLimpeza } from './geom.js?v=1.3.1';
-import { vetorizarFicheiro } from './vetorizar.js?v=1.3.1';
-import { carregarPrecos, gravarPrecos, calcular, completar, euro, numero } from './precos.js?v=1.3.1';
+import { runModel, folgas } from './build.js?v=2.0.0';
+import { build3MF, buildSTL, partesParaExportar } from './export.js?v=2.0.0';
+import { cilindroLimpeza } from './geom.js?v=2.0.0';
+import { vetorizarFicheiro } from './vetorizar.js?v=2.0.0';
+import { carregarPrecos, gravarPrecos, calcular, completar, euro, numero } from './precos.js?v=2.0.0';
 
 const $ = (id) => document.getElementById(id);
 const LS = 'pc3d.estado.v1';
@@ -16,7 +16,7 @@ const LS = 'pc3d.estado.v1';
 const CLIENTE = document.documentElement.dataset.modo === 'cliente';
 function b64urlEnc(txt) { const u8 = new TextEncoder().encode(txt); let s = ''; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 function b64urlDec(t) { t = t.replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; const bin = atob(t); return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))); }
-function lerPedidoURL() { try { const p = new URLSearchParams(location.search).get('pedido'); if (!p) return null; const o = JSON.parse(b64urlDec(p)); return o && o.m ? o : null; } catch (e) { console.error('Pedido inválido', e); return 'erro'; } }
+function lerPedidoURL() { try { const p = new URLSearchParams(location.search).get('pedido'); if (!p) return null; const o = JSON.parse(b64urlDec(p)); return o && (o.m || (o.v === 2 && Array.isArray(o.itens) && o.itens.length)) ? o : null; } catch (e) { console.error('Pedido inválido', e); return 'erro'; } }
 const PEDIDO = lerPedidoURL();
 const st = { modelos: [], modelo: null, fontes: [], fontCache: {}, filamentos: [], maxCores: 4, versao: {}, imagem: null, res: null, params: {}, slots: [], partSlots: {}, fonte: null };
 let W, scene, camera, renderer, controls, grupo = null, grupoLimp = null, pivots = [], t0 = performance.now();
@@ -44,7 +44,8 @@ async function init() {
     }
   }
   let salvo = JSON.parse(localStorage.getItem(LS) || '{}');
-  const pedidoOK = PEDIDO && PEDIDO !== 'erro' && st.modelos.some(m => m.id === PEDIDO.m);
+  const PEDIDO2 = PEDIDO && PEDIDO.v === 2 && Array.isArray(PEDIDO.itens); // 2.0.0: encomenda com vários porta-chaves
+  const pedidoOK = PEDIDO && !PEDIDO2 && PEDIDO !== 'erro' && st.modelos.some(m => m.id === PEDIDO.m);
   if (pedidoOK) { // aplica o pedido do cliente por cima do que estava gravado
     const id = PEDIDO.m, padrao = ['silk-dourado', 'preto', 'branco', 'vermelho-cereja', 'verde-relva', 'amarelo', 'chocolate', 'silk-prateado'], s = Array.isArray(PEDIDO.s) ? PEDIDO.s : [];
     salvo = { ...salvo, _pedido: true, modelo: id, slots: [...s, ...padrao.slice(s.length)], nCores: +PEDIDO.n || 1,
@@ -64,6 +65,9 @@ async function init() {
   if (pedidoOK) {
     $('qtd').value = String(Math.max(1, parseInt(PEDIDO.q) || 1)); atualizarPreco();
     bannerPedido(`📩 Pedido${PEDIDO.c ? ' de ' + PEDIDO.c : ''} carregado! Confirma e exporta o 3MF.`, 'ok');
+    history.replaceState(null, '', location.pathname);
+  } else if (PEDIDO2) {
+    barraEncomenda(PEDIDO); await carregarItemPedido(0);
     history.replaceState(null, '', location.pathname);
   } else if (PEDIDO) bannerPedido('⚠️ Não consegui ler este pedido (link incompleto ou modelo que não existe nesta versão).', 'mau');
 }
@@ -354,7 +358,7 @@ function atualizarPreco() {
   if (o.aCombinar) { box.innerHTML = `<div class="l"><b>Preço:</b><span class="tot">a combinar</span></div><div class="d">${o.motivo}</div>`; return; }
   const L = o.linhas.map(l => `<div class="l"><span>«${esc(l.nome)}» · ${euro(l.unit)} × ${l.qtd}</span><b>${euro(l.subtotal)}</b></div><div class="d">${l.detalhe}</div>`).join('');
   box.innerHTML = L + (o.desconto ? `<div class="l"><span>Desconto (${o.descontoTexto}) × ${o.grupos}</span><b>−${euro(o.desconto)}</b></div>` : '') +
-    `<div class="l" style="margin-top:4px;border-top:1px solid #f0d090;padding-top:4px"><span><b>Total</b> (${o.unidades} un.)</span><span class="tot">${euro(o.total)}</span></div>`;
+    `<div class="l" style="margin-top:4px;border-top:1px solid #ecd3ab;padding-top:4px"><span><b>Total</b> (${o.unidades} un.)</span><span class="tot">${euro(o.total)}</span></div>`;
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -567,7 +571,7 @@ async function adicionarAoCarrinho() {
   const c = coresUsadas();
   const item = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    modeloId: m.id, modeloNome: m.nome, nomes: m.semTexto ? [] : nomes(), fonte: m.semFonte ? null : st.fonte,
+    modeloId: m.id, modeloNome: m.nome, nomes: m.semTexto ? [] : nomes(), texto: m.semTexto ? '' : $('texto').value, fonte: m.semFonte ? null : st.fonte,
     params: structuredClone(st.params), nCores: nCores(), slots: st.slots.slice(0, nCores()), partSlots: { ...st.partSlots },
     cores: c.lista.map(x => ({ nome: nomeCurto(x.f.nome), cor: x.f.cor, partes: [...new Set(x.partes.map(t => t.replace(/\s*\(.*?\)/g, '').toLowerCase()))] })),
     qtd: o.qtd, linhas: o.linhas.map(l => ({ nome: l.nome, unit: l.unit, detalhe: l.detalhe })),
@@ -604,6 +608,7 @@ function totalCarrinho() {
   return { subtotal: sub, unidades: un, unidadesPC: unPC, grupos, desconto, total: sub - desconto, descontoTexto: `Leva ${D.grupo}, paga menos ${euro(+D.valor || 0)}${unPC !== un ? ' nos porta-chaves' : ''}` };
 }
 function desenharCarrinho() {
+  atualizarLoja();
   const box = $('carLista'); if (!box) return;
   $('carConta').textContent = String(carrinho.length);
   if (!carrinho.length) { box.innerHTML = '<p class="desc">Ainda vazio. Escolhe um modelo ou artigo e carrega em «Adicionar ao carrinho».</p>'; $('carTotal').hidden = true; return; }
@@ -619,7 +624,7 @@ function desenharCarrinho() {
   const t = totalCarrinho(); const tb = $('carTotal'); tb.hidden = false;
   tb.innerHTML = `<div class="l"><span>Subtotal (${t.unidades} un.)</span><b>${euro(t.subtotal)}</b></div>` +
     (t.desconto ? `<div class="l"><span>Desconto (${t.descontoTexto}) × ${t.grupos}</span><b>−${euro(t.desconto)}</b></div>` : '') +
-    `<div class="l" style="margin-top:4px;border-top:1px solid #f0d090;padding-top:4px"><span><b>Total da encomenda</b></span><span class="tot">${euro(t.total)}</span></div>`;
+    `<div class="l" style="margin-top:4px;border-top:1px solid #ecd3ab;padding-top:4px"><span><b>Total da encomenda</b></span><span class="tot">${euro(t.total)}</span></div>`;
 }
 function limparCarrinho(perguntar = true) {
   if (perguntar && carrinho.length && !confirm('Esvaziar o carrinho todo?')) return;
@@ -809,49 +814,181 @@ function resumoPedido() {
     'Preço indicativo': o && !o.aCombinar ? `${euro(o.total)} (${o.unidades} un.)` : 'a combinar',
   };
 }
-function encEstado(t, cls = '') { const e = $('encEstado'); e.textContent = t; e.className = 'desc ' + cls; }
-function abrirEncomendar() {
-  if (!st.res || (!st.modelo.semTexto && !nomes().length)) { toast('Escreve primeiro o nome no porta-chaves.'); return; }
-  $('encQtd').value = $('qtd').value || '1';
-  $('encResumo').innerHTML = Object.entries(resumoPedido()).map(([k, v]) => `<div><b>${esc(k)}:</b> ${esc(v)}</div>`).join('');
-  $('encForm').hidden = false; $('encFeito').hidden = true; $('encCopiar').hidden = true; encEstado(''); $('dlgEncomendar').showModal();
+// ---------- 2.0.0: loja online (carrinho + checkout + Google Apps Script) ----------
+const PAGAMENTOS = { mbway: '📱 MB WAY', transferencia: '🏦 Transferência Bancária (IBAN / NIB)' };
+const ENTREGAS_PADRAO = [
+  { id: 'mao', nome: 'Entrega em mão (Aljustrel)', portes: 0, ctt: false },
+  { id: 'ctt_normal', nome: 'CTT Correio Normal (sem rastreio)', portes: 2.0, ctt: true },
+  { id: 'ctt_azul', nome: 'CTT Correio Azul (rápido, sem rastreio)', portes: 2.5, ctt: true },
+  { id: 'ctt_registado_simples', nome: 'CTT Correio Registado Simples (c/ rastreio)', portes: 4.5, ctt: true },
+  { id: 'ctt_registado', nome: 'CTT Correio Registado (c/ rastreio e assinatura)', portes: 5.0, ctt: true },
+];
+const entregas = () => (st.loja && Array.isArray(st.loja.entregas) && st.loja.entregas.length) ? st.loja.entregas : ENTREGAS_PADRAO;
+const RE_CP = /^\d{4}-\d{3}$/, RE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const telOK = (t) => { const d = String(t).replace(/\D/g, ''); return d.length >= 9 && d.length <= 15; };
+const entregaSel = () => entregas().find(e => e.id === (document.querySelector('input[name=ljEntrega]:checked') || {}).value) || null;
+const pagamentoSel = () => (document.querySelector('input[name=ljPag]:checked') || {}).value || '';
+function totaisLoja() { const t = totalCarrinho(), e = entregaSel(), portes = e ? +e.portes || 0 : 0; return { ...t, portes, total: Math.round((t.total + portes) * 100) / 100, totalPecas: t.total }; }
+function atualizarLoja() {
+  if (!CLIENTE) return;
+  const n = carrinho.reduce((a, it) => a + unidadesItem(it), 0);
+  document.querySelectorAll('.nCar').forEach(e => e.textContent = String(n));
+  const fab = $('fabCarrinho'); if (fab) fab.hidden = !n;
+  if ($('dlgLoja')?.open) desenharItensLoja();
 }
-async function enviarPedido(ev) {
+function desenharItensLoja() {
+  const box = $('ljItens');
+  if (!carrinho.length) { box.innerHTML = '<p class="ljVazio">O teu carrinho está vazio. Configura um porta-chaves e carrega em «➕ Adicionar ao carrinho».</p>'; $('ljTotais').innerHTML = ''; return; }
+  box.innerHTML = carrinho.map((it, i) => `<div class="ljItem" data-i="${i}"><img src="${it.thumb}" alt="">
+    <div class="ljInfo"><div class="t">${esc(tituloItem(it))}</div><div class="d">${esc(it.modeloNome)}${it.fonte ? ' · ' + esc(it.fonte) : ''}</div><div class="d">🎨 ${esc(descItem(it))}</div>
+      <div class="d">${it.linhas.length > 1 ? it.linhas.length + ' nomes · ' : ''}${euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length)} / un.</div></div>
+    <div class="ljQ"><div class="qbox"><button type="button" data-a="-" aria-label="Menos">−</button><span>${it.qtd}</span><button type="button" data-a="+" aria-label="Mais">+</button></div>
+      <b>${euro(valorItem(it))}</b><button type="button" class="rm" data-a="x" title="Remover">🗑 Remover</button></div></div>`).join('');
+  box.querySelectorAll('.ljItem').forEach(el => el.querySelectorAll('button').forEach(b => b.onclick = () => {
+    const i = +el.dataset.i, a = b.dataset.a;
+    if (a === 'x') carrinho.splice(i, 1); else carrinho[i].qtd = Math.max(1, carrinho[i].qtd + (a === '+' ? 1 : -1));
+    guardarCarrinho(); desenharCarrinho();
+  }));
+  desenharTotaisLoja();
+}
+function desenharTotaisLoja() {
+  if (!carrinho.length) return;
+  const t = totaisLoja(), e = entregaSel();
+  $('ljTotais').innerHTML = `<div class="l"><span>Porta-chaves (${t.unidades} un.)</span><b>${euro(t.subtotal)}</b></div>` +
+    (t.desconto ? `<div class="l desc2"><span>Desconto (${esc(t.descontoTexto)}) × ${t.grupos}</span><b>−${euro(t.desconto)}</b></div>` : '') +
+    `<div class="l"><span>Portes${e ? ' · ' + esc(e.nome) : ' (escolhe a entrega)'}</span><b>${euro(t.portes)}</b></div>` +
+    `<div class="l total"><span>Total</span><span class="tot">${euro(t.total)}</span></div>`;
+}
+function desenharOpcoesLoja() {
+  $('ljEntregas').innerHTML = entregas().map(e => `<label class="opcao"><input type="radio" name="ljEntrega" value="${esc(e.id)}"><span class="on">${esc(e.nome)}</span><b>${euro(+e.portes || 0)}</b></label>`).join('');
+  $('ljPagamentos').innerHTML = Object.entries(PAGAMENTOS).map(([k, v]) => `<label class="opcao pag"><input type="radio" name="ljPag" value="${k}"><span class="on">${v}</span></label>`).join('');
+  document.querySelectorAll('input[name=ljEntrega]').forEach(r => r.onchange = () => { const e = entregaSel(); $('ljMorada').hidden = !(e && e.ctt); marcarOpcoes(); desenharTotaisLoja(); });
+  document.querySelectorAll('input[name=ljPag]').forEach(r => r.onchange = marcarOpcoes);
+}
+function marcarOpcoes() { document.querySelectorAll('#dlgLoja .opcao').forEach(l => l.classList.toggle('sel', l.querySelector('input').checked)); }
+function abrirLoja() {
+  $('lojaForm').hidden = false; $('ljFeito').hidden = true; $('ljCopiar').hidden = true; ljEstado('');
+  desenharItensLoja(); $('dlgLoja').showModal(); $('dlgLoja').scrollTop = 0;
+}
+function ljEstado(t, cls = '') { const e = $('ljEstado'); e.innerHTML = t; e.className = 'ljEstado ' + cls; }
+function dadosFormLoja() {
+  const v = (id) => $(id).value.trim(), e = entregaSel();
+  return { nome: v('ljNome'), email: v('ljEmail'), tel: v('ljTel'), obs: v('ljObs'), entrega: e, pagamento: pagamentoSel(),
+    morada: e && e.ctt ? { destinatario: v('ljDest'), morada: v('ljRua'), codigoPostal: v('ljCP'), localidade: v('ljLocal') } : null };
+}
+function validarLoja() {
+  const d = dadosFormLoja(), erros = [], marcar = (id, ok, msg) => { $(id).classList.toggle('erro', !ok); if (!ok) erros.push([id, msg]); };
+  document.querySelectorAll('#lojaForm .erro').forEach(x => x.classList.remove('erro'));
+  if (!carrinho.length) erros.push([null, 'O carrinho está vazio.']);
+  if (!d.entrega) { $('ljEntregas').classList.add('erro'); erros.push(['ljEntregas', 'Escolhe o tipo de entrega.']); }
+  if (d.morada) {
+    marcar('ljDest', d.morada.destinatario.length >= 3, 'Nome completo do destinatário.');
+    marcar('ljRua', d.morada.morada.length >= 5, 'Morada completa (rua, n.º, andar/porta).');
+    marcar('ljCP', RE_CP.test(d.morada.codigoPostal), 'Código postal no formato 0000-000.');
+    marcar('ljLocal', d.morada.localidade.length >= 2, 'Localidade.');
+  }
+  marcar('ljNome', d.nome.length >= 3, 'O teu nome completo.');
+  marcar('ljEmail', RE_EMAIL.test(d.email), 'Um email válido (é para lá que enviamos o orçamento).');
+  marcar('ljTel', telOK(d.tel), 'Telemóvel / WhatsApp (9 dígitos).');
+  if (!d.pagamento) { $('ljPagamentos').classList.add('erro'); erros.push(['ljPagamentos', 'Escolhe a forma de pagamento.']); }
+  return { d, erros };
+}
+function reduzirThumb(src, w = 320, h = 200) {
+  return new Promise((res) => { if (!src) return res(''); const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(im, 0, 0, w, h); res(c.toDataURL('image/jpeg', 0.78)); }; im.onerror = () => res(''); im.src = src; });
+}
+const pcDoItem = (it) => ({ m: it.modeloId, t: it.texto ?? it.nomes.join('\n'), f: it.fonte, n: it.nCores, s: it.slots, p: it.params, ps: it.partSlots, q: it.qtd });
+async function payloadLoja(d) {
+  const t = totaisLoja(); const itens = [];
+  for (const it of carrinho) itens.push({ modeloId: it.modeloId, modeloNome: it.modeloNome, nomes: it.nomes, fonte: it.fonte, cores: it.cores, qtd: it.qtd, unidades: unidadesItem(it),
+    precoUnit: Math.round(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length * 100) / 100, subtotal: Math.round(valorItem(it) * 100) / 100, medidas: it.medidas, pc: pcDoItem(it), thumb: await reduzirThumb(it.thumb) });
+  return { v: 2, origem: 'portachaves-online', versao: st.versao.versao, enviadoEm: new Date().toISOString(),
+    cliente: { nome: d.nome, email: d.email, telemovel: d.tel },
+    entrega: { id: d.entrega.id, nome: d.entrega.nome, portes: +d.entrega.portes || 0, ctt: !!d.entrega.ctt, morada: d.morada },
+    pagamento: d.pagamento, obs: d.obs, itens,
+    totais: { subtotal: Math.round(t.subtotal * 100) / 100, desconto: Math.round(t.desconto * 100) / 100, descontoTexto: t.desconto ? t.descontoTexto : '', portes: t.portes, total: t.total, unidades: t.unidades },
+    mel: $('ljMel').value };
+}
+function textoEncomendaLoja() {
+  const d = dadosFormLoja(), t = totaisLoja(), L = ['Encomenda Nelson 3D', ''];
+  carrinho.forEach((it, i) => L.push(`${i + 1}) ${it.modeloNome} — ${tituloItem(it)}${it.fonte ? ' (letra ' + it.fonte + ')' : ''}`, `   Cores: ${coresTexto(it.cores)}`, `   ${unidadesItem(it)} un. = ${euro(valorItem(it))}`));
+  L.push('', `Porta-chaves: ${euro(t.subtotal)}`); if (t.desconto) L.push(`Desconto: −${euro(t.desconto)}`);
+  L.push(`Entrega: ${d.entrega ? d.entrega.nome : '—'} (${euro(t.portes)})`, `TOTAL: ${euro(t.total)}`, '');
+  if (d.morada) L.push('Morada de envio:', d.morada.destinatario, d.morada.morada, `${d.morada.codigoPostal} ${d.morada.localidade}`, '');
+  L.push(`Nome: ${d.nome}`, `Email: ${d.email}`, `Telemóvel: ${d.tel}`, `Pagamento: ${PAGAMENTOS[d.pagamento] || '—'}`); if (d.obs) L.push(`Observações: ${d.obs}`);
+  return L.join('\n');
+}
+async function enviarLoja(ev) {
   ev?.preventDefault();
-  const nome = $('encNome').value.trim(), contacto = $('encContacto').value.trim(), obs = $('encObs').value.trim(), qtd = Math.max(1, parseInt($('encQtd').value) || 1);
-  if (!nome || !contacto) { encEstado('Preenche o teu nome e o contacto, por favor.', 'mau'); return; }
-  if ($('encMel').value) return; // armadilha para robôs
-  $('qtd').value = String(qtd); atualizarPreco();
-  const r = resumoPedido(), link = linkPedido({ c: nome });
-  const dados = { _subject: `Novo pedido Nelson 3D — ${nome} (${st.modelo.nome})`, _template: 'table', _captcha: 'false',
-    'Cliente': nome, 'Contacto (telemóvel/WhatsApp)': contacto, ...r, 'Quantidade': String(qtd), 'Observações': obs || '—',
-    'Abrir no PC (1 clique)': link, 'Enviado em': new Date().toLocaleString('pt-PT') };
-  const b = $('encEnviar'); b.disabled = true; encEstado('A enviar o pedido…');
+  const { d, erros } = validarLoja();
+  if (erros.length) { ljEstado('⚠️ Falta completar:<ul>' + erros.map(e => `<li>${esc(e[1])}</li>`).join('') + '</ul>', 'mau'); const p = erros.find(e => e[0]); if (p) $(p[0]).scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  if ($('ljMel').value) return; // armadilha para robôs
+  const url = st.loja && st.loja.appsScriptUrl;
+  if (!url) { ljEstado('O envio automático de encomendas ainda não está ativo. Carrega em «📋 Copiar resumo da encomenda» e envia-nos por mensagem na página de Facebook da Nelson 3D.', 'mau'); $('ljCopiar').hidden = false; return; }
+  const b = $('ljEnviar'); b.disabled = true; ljEstado('⏳ A enviar a tua encomenda…');
   try {
     if (!navigator.onLine) throw new Error('sem internet');
-    const url = (st.loja && st.loja.formulario) || 'https://formsubmit.co/ajax/nelson3d.aljustrel@gmail.com';
-    const resp = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(dados) });
+    const payload = await payloadLoja(d); window.PC3D.ultimoPayload = payload;
+    const resp = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload), redirect: 'follow' });
     const j = await resp.json().catch(() => ({}));
-    if (!resp.ok || !(j.success === true || j.success === 'true')) throw new Error(j.message || ('erro ' + resp.status));
-    $('encForm').hidden = true; $('encFeito').hidden = false;
-    $('encFeitoTexto').textContent = `Obrigado, ${nome.split(' ')[0]}! Recebemos o teu pedido e vamos entrar em contacto contigo em breve através do ${contacto} para confirmar a encomenda e combinar o pagamento.`;
+    if (!resp.ok || !j.ok) throw new Error(j.erro || ('erro ' + resp.status));
+    mostrarFeito(j, d);
   } catch (e) {
-    console.error(e);
-    encEstado('Não foi possível enviar o pedido agora (verifica a ligação à internet e tenta de novo). Se continuar a falhar, copia o resumo e envia-nos por mensagem na página de Facebook da Nelson 3D.', 'mau');
-    $('encCopiar').hidden = false;
+    console.warn('Encomenda não enviada:', e.message);
+    ljEstado('Não foi possível enviar a encomenda agora (verifica a ligação à internet e tenta de novo). Se continuar a falhar, copia o resumo e envia-nos por mensagem na página de Facebook da Nelson 3D.', 'mau');
+    $('ljCopiar').hidden = false;
   } finally { b.disabled = false; }
 }
-function textoPedidoCliente() {
-  const r = resumoPedido(); return ['Pedido Nelson 3D', `Nome: ${$('encNome').value.trim()}`, `Contacto: ${$('encContacto').value.trim()}`, ...Object.entries(r).map(([k, v]) => `${k}: ${v}`), `Quantidade: ${$('encQtd').value}`, $('encObs').value.trim() ? `Observações: ${$('encObs').value.trim()}` : ''].filter(Boolean).join('\n');
+function mostrarFeito(j, d) {
+  const link = 'acompanhar.html?id=' + encodeURIComponent(j.id) + (j.chave ? '&k=' + encodeURIComponent(j.chave) : '');
+  try { localStorage.setItem('pc3d.ultimaEncomenda', JSON.stringify({ id: j.id, k: j.chave || '', em: new Date().toISOString() })); } catch (e) { }
+  $('ljFeitoId').textContent = '#' + j.id; $('ljFeitoTotal').textContent = euro(+j.total || totaisLoja().total);
+  $('ljFeitoPag').textContent = PAGAMENTOS[d.pagamento] || d.pagamento; $('ljFeitoEmail').textContent = d.email;
+  $('ljAcompanhar').href = link;
+  $('lojaForm').hidden = true; $('ljFeito').hidden = false; $('dlgLoja').scrollTop = 0;
+  carrinho = []; guardarCarrinho(); desenharCarrinho();
 }
 function ligarCliente() {
   document.title = (st.loja && st.loja.titulo) || 'Nelson 3D — Porta-chaves personalizados';
-  $('bEncomendar').onclick = abrirEncomendar; $('encForm').onsubmit = enviarPedido;
-  $('encFechar').onclick = () => $('dlgEncomendar').close(); $('encFechar2').onclick = () => $('dlgEncomendar').close();
-  $('encCopiar').onclick = async () => toast(await copiar(textoPedidoCliente()) ? '📋 Resumo copiado — cola-o na mensagem' : 'Não consegui copiar. Seleciona e copia à mão.');
+  $('bAddLoja').onclick = () => adicionarAoCarrinho().then(it => { if (it) atualizarLoja(); }).catch(e => toast('Erro: ' + e.message));
+  ['bVerCarrinho', 'bCarHeader', 'fabCarrinho'].forEach(id => $(id) && ($(id).onclick = abrirLoja));
+  $('ljFechar').onclick = () => $('dlgLoja').close(); $('ljFechar2').onclick = () => $('dlgLoja').close(); $('ljContinuar').onclick = () => $('dlgLoja').close();
+  $('lojaForm').onsubmit = enviarLoja;
+  $('ljCopiar').onclick = async () => toast(await copiar(textoEncomendaLoja()) ? '📋 Resumo copiado — cola-o na mensagem' : 'Não consegui copiar. Seleciona e copia à mão.');
+  $('ljCP').addEventListener('input', (e) => { const d = e.target.value.replace(/\D/g, '').slice(0, 7); e.target.value = d.length > 4 ? d.slice(0, 4) + '-' + d.slice(4) : d; });
+  // nome do cliente e do destinatário: um copia o outro enquanto o outro não for escrito à mão
+  const sync = (de, para) => $(de).addEventListener('input', () => { $(de).dataset.mexido = '1'; if (!$(para).dataset.mexido) $(para).value = $(de).value; });
+  sync('ljNome', 'ljDest'); sync('ljDest', 'ljNome');
+  desenharOpcoesLoja();
   $('qtd').addEventListener('input', atualizarPreco);
+  atualizarLoja();
+}
+
+// ---------- 2.0.0: encomenda com vários porta-chaves no PC («?pedido=» v2) ----------
+async function carregarItemPedido(i) {
+  const P = PEDIDO, it = P.itens[i]; if (!it || !st.modelos.some(m => m.id === it.m)) { toast('⚠️ Este item usa um modelo que não existe nesta versão.'); return false; }
+  const padrao = ['silk-dourado', 'preto', 'branco', 'vermelho-cereja', 'verde-relva', 'amarelo', 'chocolate', 'silk-prateado'], s = Array.isArray(it.s) ? it.s : [];
+  st.slots = [...s, ...padrao.slice(s.length)]; $('nCores').value = String(Math.min(st.maxCores, +it.n || 1));
+  await escolherModelo(it.m, { _pedido: true, paramsPorModelo: { [it.m]: it.p || {} }, partSlotsPorModelo: { [it.m]: it.ps || {} }, textos: { [it.m]: it.t || '' }, fontes: { [it.m]: it.f || '' } });
+  $('qtd').value = String(Math.max(1, parseInt(it.q) || 1)); atualizarPreco();
+  document.querySelectorAll('.barraEnc .pill').forEach((p, j) => p.classList.toggle('sel', j === i));
+  st.itemPedido = i; return true;
+}
+function barraEncomenda(P) {
+  const tot = P.itens.reduce((a, it) => a + Math.max(1, parseInt(it.q) || 1) * Math.max(1, String(it.t || '').split('\n').filter(x => x.trim()).length || 1), 0);
+  const d = document.createElement('div'); d.className = 'barraEnc';
+  d.innerHTML = `<img src="img/logo-nelson3d.png" alt=""><div class="be"><div class="bt"></div><div class="pills"></div></div><div class="ba"><button class="leve" data-a="tudo" title="Põe todas as peças no carrinho para fazer o Checkout (3MF de cada uma)">🛒 Pôr tudo no carrinho</button><button class="leve" data-a="x" title="Fechar">✕</button></div>`;
+  d.querySelector('.bt').textContent = `📩 Encomenda ${P.id ? '#' + P.id : ''} · ${P.c || P.cliente || 'cliente'} (${tot} ${tot === 1 ? 'peça' : 'peças'})`;
+  const pills = d.querySelector('.pills');
+  P.itens.forEach((it, i) => { const b = document.createElement('button'); b.className = 'pill'; const nm = String(it.t || '').split('\n').map(x => x.trim()).filter(Boolean).join(', ') || st.modelos.find(m => m.id === it.m)?.nome || it.m;
+    b.textContent = `${i + 1}. ${nm} (×${Math.max(1, parseInt(it.q) || 1)})`; b.title = st.modelos.find(m => m.id === it.m)?.nome || it.m; b.onclick = () => carregarItemPedido(i); pills.appendChild(b); });
+  d.querySelector('[data-a=x]').onclick = () => { d.remove(); document.body.classList.remove('comBarraEnc'); };
+  d.querySelector('[data-a=tudo]').onclick = async (ev) => { const b = ev.target; b.disabled = true;
+    try { for (let i = 0; i < P.itens.length; i++) { if (await carregarItemPedido(i)) await adicionarAoCarrinho(); }
+      if (P.c || P.cliente) $('ckCliente').value = P.c || P.cliente; toast(`🛒 ${P.itens.length} itens no carrinho — carrega em «✅ Checkout» para gravar os 3MF.`); }
+    finally { b.disabled = false; } };
+  document.body.appendChild(d); document.body.classList.add('comBarraEnc');
 }
 
 // API para testes automáticos
-window.PC3D = { st, CLIENTE, pedidoAtual, linkPedido, b64urlEnc, b64urlDec, resumoPedido, exportarPDFProduto, mostrarProduto, get W() { return W; }, setPose: (a) => { st.pose = a; animar(); }, setParam: (k, v) => { st.params[k] = v; }, gerar, escolherModelo, renderPNG, exportar3MF, exportarPDF, recolorir, orcamento, textoProposta, copiarProposta, partilharProposta, atualizarPreco, gravarPrecos: () => gravarPrecos(st.precos.cfg), lerTabelaPrecos, desenharTabelaPrecos, desenharCores, setSlots: (a) => { st.slots = a; desenharCores(); recolorir(); }, setTexto: (t) => { $('texto').value = t; }, setFonte: (f) => { st.fonte = f; $('fonte').value = f; }, setNCores: (n) => { $('nCores').value = String(n); corPorOmissao(); }, setPartSlot: (p, s) => { st.partSlots[p] = s; recolorir(); }, adicionarAoCarrinho, get carrinho() { return carrinho; }, totalCarrinho, textoCarrinho, pdfCarrinho, checkout, limparCarrinho, desenharCarrinho, pronto: false };
+window.PC3D = { st, CLIENTE, PEDIDO, carregarItemPedido, totaisLoja, textoEncomendaLoja, validarLoja, abrirLoja, pedidoAtual, linkPedido, b64urlEnc, b64urlDec, resumoPedido, exportarPDFProduto, mostrarProduto, get W() { return W; }, setPose: (a) => { st.pose = a; animar(); }, setParam: (k, v) => { st.params[k] = v; }, gerar, escolherModelo, renderPNG, exportar3MF, exportarPDF, recolorir, orcamento, textoProposta, copiarProposta, partilharProposta, atualizarPreco, gravarPrecos: () => gravarPrecos(st.precos.cfg), lerTabelaPrecos, desenharTabelaPrecos, desenharCores, setSlots: (a) => { st.slots = a; desenharCores(); recolorir(); }, setTexto: (t) => { $('texto').value = t; }, setFonte: (f) => { st.fonte = f; $('fonte').value = f; }, setNCores: (n) => { $('nCores').value = String(n); corPorOmissao(); }, setPartSlot: (p, s) => { st.partSlots[p] = s; recolorir(); }, adicionarAoCarrinho, get carrinho() { return carrinho; }, totalCarrinho, textoCarrinho, pdfCarrinho, checkout, limparCarrinho, desenharCarrinho, pronto: false };
 init().then(() => { window.PC3D.pronto = true; }).catch(e => { console.error(e); setEstado('Erro ao iniciar: ' + e.message, 'mau'); });

@@ -1,6 +1,39 @@
 {
-  "_ajuda": "Configuração da versão online. «formulario» = endereço do FormSubmit (pode trocar-se o email pelo código aleatório que o FormSubmit dá depois da ativação). «linkPC» = endereço da app no PC do Nelson.",
+  "_ajuda": "Configuração da versão online (2.0.0). «appsScriptUrl» = endereço da App Web do Google Apps Script (termina em /exec) — cola-o aqui depois de implementares o Codigo.gs. «linkPC» = endereço da app no PC do Nelson. «entregas» = opções e portes do carrinho (o Codigo.gs tem a mesma tabela e confirma os valores). Nunca ponhas aqui o IBAN, o número do MB WAY nem o PIN: esses ficam só no Codigo.gs, na conta Google.",
   "titulo": "Nelson 3D — Porta-chaves personalizados",
-  "formulario": "https://formsubmit.co/ajax/nelson3d.aljustrel@gmail.com",
-  "linkPC": "http://127.0.0.1:8765/"
+  "appsScriptUrl": "https://script.google.com/macros/s/AKfycbwib1l72KZI0LWfhTRfT_ymDaBvdDjDyfQKeih2z71ZwP7T4_sUaHsPJBXnAFEDaH4W/exec",
+  "linkPC": "http://127.0.0.1:8765/",
+  "emailMarca": "nelson3d.aljustrel@gmail.com",
+  "entregas": [
+    {
+      "id": "mao",
+      "nome": "Entrega em mão (Aljustrel)",
+      "portes": 0,
+      "ctt": false
+    },
+    {
+      "id": "ctt_normal",
+      "nome": "CTT Correio Normal (sem rastreio)",
+      "portes": 2.0,
+      "ctt": true
+    },
+    {
+      "id": "ctt_azul",
+      "nome": "CTT Correio Azul (rápido, sem rastreio)",
+      "portes": 2.5,
+      "ctt": true
+    },
+    {
+      "id": "ctt_registado_simples",
+      "nome": "CTT Correio Registado Simples (c/ rastreio)",
+      "portes": 4.5,
+      "ctt": true
+    },
+    {
+      "id": "ctt_registado",
+      "nome": "CTT Correio Registado (c/ rastreio e assinatura)",
+      "portes": 5.0,
+      "ctt": true
+    }
+  ]
 }

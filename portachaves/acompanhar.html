@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acompanhar encomenda — Nelson 3D</title>
+<meta name="description" content="Acompanha o estado da tua encomenda de porta-chaves Nelson 3D.">
+<meta name="theme-color" content="#18656C">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&family=Source+Sans+3:wght@400;600&display=swap">
+<style>
+:root{--teal:#18656C;--teal-esc:#0F4A50;--teal-cl:#e8f3f2;--ouro:#D6A258;--ouro-esc:#B3813C;--creme:#FCE9D3;--creme-cl:#FFF8EE;--cobre:#E06026;--cast:#3C2617}
+*{box-sizing:border-box}body{margin:0;font-family:"Source Sans 3","Source Sans Pro","Segoe UI",system-ui,-apple-system,sans-serif;background:#fbf7f0;color:#2a2018}
+h1,h2,h3,b.m{font-family:Montserrat,"Segoe UI",system-ui,sans-serif}
+header{background:var(--teal);border-bottom:4px solid var(--ouro);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px;justify-content:center}
+header img{width:58px;height:58px;border-radius:50%;background:var(--creme);box-shadow:0 0 0 2px var(--ouro)}
+header .t{display:flex;flex-direction:column;line-height:1.15}header .t b{font-family:Montserrat,sans-serif;font-weight:800;letter-spacing:.07em;font-size:21px;color:var(--creme)}header .t small{color:var(--ouro);font-weight:600;font-size:13px}
+main{max-width:640px;margin:0 auto;padding:16px 14px 40px}
+.card{background:#fff;border:1px solid #eadfcd;border-radius:16px;padding:16px;box-shadow:0 6px 22px #3c261712;margin-bottom:14px}
+h1{font-size:20px;color:var(--teal-esc);margin:0 0 10px}
+form{display:flex;gap:8px}input{flex:1;font:inherit;font-size:16px;padding:11px 12px;border:1.5px solid #d9c6a6;border-radius:10px;text-transform:uppercase}
+button,.btn{font:inherit;font-weight:800;font-size:15.5px;border-radius:12px;padding:11px 16px;cursor:pointer;text-decoration:none;display:inline-block;text-align:center}
+.btnOuro{background:linear-gradient(180deg,#e2b46c,var(--ouro));color:var(--cast);border:1.5px solid var(--ouro-esc);box-shadow:0 3px 0 var(--ouro-esc)}
+.btnTeal{background:var(--teal);color:#fff;border:1.5px solid var(--teal-esc);box-shadow:0 3px 0 var(--teal-esc);display:block;margin-top:12px}
+.idEnc{font-family:Montserrat,monospace;font-size:24px;font-weight:800;color:var(--cast);background:var(--creme);border:2px dashed var(--ouro-esc);border-radius:12px;padding:4px 14px;display:inline-block}
+.estadoAtual{margin:10px 0 2px;font-size:17px;font-weight:700;color:var(--teal-esc)}.data{color:#6b5d50;font-size:13px}
+.passos{list-style:none;padding:0;margin:18px 0 6px;position:relative}
+.passos li{position:relative;padding:0 0 22px 54px;min-height:44px}
+.passos li::before{content:"";position:absolute;left:19px;top:38px;bottom:0;width:4px;background:#eadfcd;border-radius:2px}.passos li:last-child::before{display:none}
+.passos .b{position:absolute;left:0;top:0;width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;background:#f3ece1;border:2px solid #e2d6c2;filter:grayscale(1);opacity:.65}
+.passos .tt{font-weight:800;font-size:15.5px;color:#8b7d70;padding-top:3px}.passos .sd{font-size:13px;color:#8b7d70}
+.passos li.feito .b{background:var(--teal-cl);border-color:var(--teal);filter:none;opacity:1}.passos li.feito::before{background:var(--teal)}.passos li.feito .tt{color:var(--teal-esc)}
+.passos li.atual .b{background:var(--ouro);border-color:var(--ouro-esc);filter:none;opacity:1;box-shadow:0 0 0 6px #d6a25833;animation:pulsa 1.8s infinite}.passos li.atual .tt{color:var(--cast)}.passos li.atual .sd{color:#5a4a3c}
+@keyframes pulsa{50%{box-shadow:0 0 0 10px #d6a25811}}
+table{width:100%;border-collapse:collapse;font-size:14px}td{padding:7px 4px;border-bottom:1px dashed #eadfcd;vertical-align:top}td.v{text-align:right;white-space:nowrap;font-weight:700}
+tr.tot td{border-bottom:none;font-size:17px;font-weight:800;padding-top:10px}tr.tot td.v{color:var(--cobre);font-size:21px}
+.info{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:14px;margin-top:10px}.info span{color:#6b5d50}
+.ctt{background:var(--creme-cl);border:1.5px solid var(--ouro);border-radius:14px;padding:12px;margin-top:12px;text-align:center}.ctt code{font-size:19px;font-weight:800;letter-spacing:.05em;color:var(--cast)}
+.aviso{background:var(--teal-cl);border:1.5px solid #8fbdbd;border-radius:10px;padding:9px 11px;font-size:14px;font-weight:600;color:var(--teal-esc);margin-top:12px}
+.erro{background:#fdecec;border:1px solid #e7a3a6;border-radius:10px;padding:10px 12px;color:#8a1b20;font-size:14px}
+.desc{color:#6b5d50;font-size:13px}footer{text-align:center;color:#8b7d70;font-size:12.5px;padding:10px}footer a{color:var(--teal)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><img src="img/logo-nelson3d.png" alt="Nelson 3D — Aljustrel · Portugal"><div class="t"><b>NELSON 3D</b><small>Acompanhar a encomenda</small></div></header>
+<main>
+  <div class="card">
+    <h1>📦 Onde está a minha encomenda?</h1>
+    <form id="f"><input id="cod" placeholder="N3D-001" autocomplete="off" aria-label="Código da encomenda"><button class="btnOuro" type="submit">Consultar</button></form>
+    <p class="desc">O código está no email que recebeste da Nelson 3D (ex.: <b>N3D-001</b>).</p>
+  </div>
+  <div id="carregar" class="card" hidden>⏳ A consultar a encomenda…</div>
+  <div id="erro" class="erro" hidden></div>
+  <div id="res" hidden>
+    <div class="card">
+      <div class="idEnc" id="rId"></div>
+      <div class="estadoAtual" id="rEstado"></div>
+      <div class="data" id="rData"></div>
+      <ol class="passos" id="passos"></ol>
+      <div id="rCtt" class="ctt" hidden><div>Código de rastreio CTT</div><code id="rCod"></code><a id="rCttLink" class="btn btnTeal" target="_blank" rel="noopener">🔎 Seguir nos CTT</a></div>
+      <div class="aviso" id="rAviso">ℹ️ A impressão 3D dos porta-chaves só é iniciada após o pagamento e a respetiva confirmação.</div>
+    </div>
+    <div class="card" id="rResumo" hidden>
+      <h1>🧾 Resumo</h1>
+      <table id="rItens"></table>
+      <div class="info" id="rInfo"></div>
+    </div>
+    <p class="desc" id="rSoEstado" hidden>Para veres também o resumo da encomenda, abre o link «Acompanhar a minha encomenda» que vem no teu email.</p>
+  </div>
+  <footer>Nelson 3D · Peças impressas em 3D, feitas à medida · Aljustrel · Portugal<br><a href="./">Criar outro porta-chaves</a></footer>
+</main>
+<script>
+(function () {
+  var PASSOS = [
+    { e: '⏳', t: 'Aguarda pagamento', s: 'Recebemos a encomenda. Enviámos-te o orçamento e os dados de pagamento por email.' },
+    { e: '✅', t: 'Pago · Em impressão 3D', s: 'Pagamento confirmado. O teu porta-chaves está a ser impresso.' },
+    { e: '✨', t: 'Pronto', s: 'Está pronto! Falta só a entrega ou o envio.' },
+    { e: '🚚', t: 'Enviado / Entregue', s: 'A caminho de ti (ou já entregue). Obrigado!' }
+  ];
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var euro = function (v) { return (Math.round((+v || 0) * 100) / 100).toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'; };
+  var q = new URLSearchParams(location.search), chave = q.get('k') || '', urlApp = '';
+  function normalizar(c) { c = String(c || '').trim().toUpperCase().replace(/^#/, ''); var m = c.match(/^N?3?D?-?(\d{1,6})$/); return m ? 'N3D-' + ('00' + m[1]).slice(-Math.max(3, m[1].length)) : c; }
+  function mostrar(d) {
+    $('res').hidden = false; $('rId').textContent = '#' + d.id; $('rEstado').textContent = 'Estado: ' + (d.estado || '—');
+    $('rData').textContent = d.atualizado ? 'Atualizado em ' + new Date(d.atualizado).toLocaleString('pt-PT', { dateStyle: 'long', timeStyle: 'short' }) : '';
+    var passo = Math.max(1, Math.min(4, +d.passo || 1)), cancel = d.estado === 'Cancelada';
+    $('passos').innerHTML = PASSOS.map(function (p, i) { var n = i + 1, cls = cancel ? '' : n < passo || (n === passo && n === 4) ? 'feito' : n === passo ? 'atual' : '';
+      return '<li class="' + cls + '"><div class="b">' + p.e + '</div><div class="tt">' + p.t + '</div><div class="sd">' + (n === passo || n < passo ? p.s : '') + '</div></li>'; }).join('');
+    $('rAviso').hidden = passo > 1;
+    if (d.codigoCTT) { $('rCtt').hidden = false; $('rCod').textContent = d.codigoCTT; $('rCttLink').href = 'https://appserver.ctt.pt/CustomerArea/PublicArea_Detail?ObjectCodeInput=' + encodeURIComponent(d.codigoCTT); } else $('rCtt').hidden = true;
+    if (d.itens && d.itens.length) {
+      $('rResumo').hidden = false; $('rSoEstado').hidden = true;
+      var h = d.itens.map(function (it) { return '<tr><td><b>' + esc(it.titulo) + '</b><br><span class="desc">' + esc(it.modelo) + (it.cores ? ' · ' + esc(it.cores) : '') + '</span></td><td class="v">' + esc(it.unidades) + ' × <br>' + euro(it.subtotal) + '</td></tr>'; }).join('');
+      if (d.desconto) h += '<tr><td>Desconto</td><td class="v">−' + euro(d.desconto) + '</td></tr>';
+      h += '<tr><td>Portes · ' + esc(d.entrega) + '</td><td class="v">' + euro(d.portes) + '</td></tr><tr class="tot"><td>Total</td><td class="v">' + euro(d.total) + '</td></tr>';
+      $('rItens').innerHTML = h;
+      $('rInfo').innerHTML = '<span>Entrega</span><b>' + esc(d.entrega) + (d.localidade ? ' · ' + esc(d.localidade) : '') + '</b><span>Pagamento</span><b>' + esc(d.pagamento) + '</b><span>Feita em</span><b>' + (d.data ? new Date(d.data).toLocaleDateString('pt-PT') : '—') + '</b>';
+    } else { $('rResumo').hidden = true; $('rSoEstado').hidden = false; }
+  }
+  function consultar(id) {
+    id = normalizar(id); if (!id) return; $('cod').value = id; $('erro').hidden = true; $('res').hidden = true;
+    if (!urlApp) { $('erro').hidden = false; $('erro').textContent = 'O acompanhamento online ainda não está ativo. Fala connosco pela página de Facebook da Nelson 3D.'; return; }
+    $('carregar').hidden = false;
+    fetch(urlApp + '?action=status&id=' + encodeURIComponent(id) + (chave ? '&k=' + encodeURIComponent(chave) : ''), { redirect: 'follow' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { $('carregar').hidden = true; if (!d || !d.ok) throw new Error(d && d.erro || 'nao'); mostrar(d); history.replaceState(null, '', '?id=' + encodeURIComponent(id) + (chave ? '&k=' + encodeURIComponent(chave) : '')); })
+      .catch(function (e) { $('carregar').hidden = true; $('erro').hidden = false; $('erro').textContent = e.message === 'nao_encontrada' ? 'Não encontrámos a encomenda ' + id + '. Confirma o código que vem no teu email.' : 'Não foi possível consultar agora. Verifica a ligação à internet e tenta de novo.'; });
+  }
+  $('f').onsubmit = function (e) { e.preventDefault(); var c = normalizar($('cod').value); if (c !== normalizar(q.get('id'))) chave = ''; consultar(c); };
+  fetch('config/loja.json?t=' + Date.now()).then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (cfg) {
+    urlApp = (cfg && cfg.appsScriptUrl) || '';
+    var id = q.get('id'); if (!id) { try { var u = JSON.parse(localStorage.getItem('pc3d.ultimaEncomenda') || 'null'); if (u && u.id) { $('cod').value = u.id; } } catch (e) { } }
+    if (id) consultar(id);
+  });
+})();
+</script>
+</body>
+</html>
