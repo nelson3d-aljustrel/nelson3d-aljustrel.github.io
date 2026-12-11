@@ -1,0 +1,86 @@
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f4f5f8;color:#1d2230;height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:16px;padding:10px 16px;background:#14213d;color:#fff}header .marca{font-size:18px}.versao{font-size:12px;background:#fca311;color:#14213d;border-radius:10px;padding:2px 8px;margin-left:6px}header .dica{flex:1;font-size:13px;opacity:.8}
+main{flex:1;display:flex;min-height:0}aside{width:380px;overflow:auto;padding:12px 14px;background:#fff;border-right:1px solid #dde}
+section{margin-bottom:14px}label{display:block;font-weight:600;font-size:13px;margin:6px 0 4px}label small{font-weight:400;color:#667}label.mini{font-weight:400;font-size:12px;display:flex;gap:6px;align-items:center}
+select,input,textarea,button{font:inherit;font-size:14px}select,input:not([type=checkbox]):not([type=color]):not([type=file]),textarea{width:100%;padding:7px 8px;border:1px solid #c9cdd8;border-radius:8px;background:#fff}
+textarea{resize:vertical}.desc{font-size:12px;color:#5a6172;margin:4px 0}.avisos{font-size:12px;color:#b15c00}
+.param{display:grid;grid-template-columns:1fr 92px;gap:6px;align-items:center;margin:4px 0;font-size:13px}.param input[type=range]{grid-column:1/3;width:100%}.param .val{text-align:right;color:#14213d;font-weight:600}
+.linha{display:flex;gap:8px;align-items:center;margin:4px 0}.linha>span{flex:1;font-size:13px}
+.slot{display:flex;gap:8px;align-items:center;margin:4px 0}.slot .n{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700;border:1px solid #0003;text-shadow:0 0 2px #000}
+.slot select{flex:1}.parte{display:flex;gap:8px;align-items:center;font-size:13px;margin:3px 0}.parte span{flex:1}.parte select{width:110px}
+.botoes button{width:100%;margin:4px 0;padding:9px;border-radius:9px;border:1px solid #c9cdd8;background:#f6f7fb;cursor:pointer}.botoes button.prim{background:#fca311;border-color:#e08e00;font-weight:700}
+.botoes .linha button{flex:1}.botoes .linha select{width:130px}button.leve{padding:5px 10px;border-radius:8px;border:1px solid #c9cdd8;background:#fff;cursor:pointer}
+#vista{flex:1;display:flex;flex-direction:column;min-width:0}#topo{display:flex;gap:12px;align-items:center;padding:8px 12px;background:#fff;border-bottom:1px solid #dde;font-size:14px}#topo .dir{margin-left:auto;display:flex;gap:6px;align-items:center}
+#estado{color:#667;font-size:12px}#canvas3d{flex:1;min-height:0;position:relative}#canvas3d canvas{display:block}
+.info{padding:8px 12px;background:#fff;border-top:1px solid #dde;font-size:12px;color:#334;display:flex;flex-wrap:wrap;gap:4px 18px;max-height:120px;overflow:auto}.info b{color:#14213d}
+.ok{color:#0a7d32}.mau{color:#c0262d}.imgprev{max-width:100%;max-height:120px;margin-top:6px;border:1px solid #dde;border-radius:6px}
+details{margin:6px 0}summary{cursor:pointer;font-size:13px;font-weight:600}dialog{border:none;border-radius:12px;max-width:520px;box-shadow:0 10px 40px #0004}
+
+.precos .num{width:96px!important;text-align:right}.precobox{background:#fff8ea;border:1.5px solid #fca311;border-radius:10px;padding:8px 10px;font-size:13px;margin:6px 0}
+.precobox .tot{font-size:20px;font-weight:800;color:#c0262d}.precobox .l{display:flex;justify-content:space-between;gap:8px}.precobox .d{color:#667;font-size:11.5px}
+button.largo{flex:1;padding:8px}button.prim2{background:#fca311;border-color:#e08e00;font-weight:700}
+.tabp{width:100%;border-collapse:collapse;font-size:12.5px;margin:6px 0}.tabp th{text-align:left;font-weight:600;color:#445;padding:2px}.tabp td{padding:2px}.tabp input:not([type=checkbox]){padding:4px 6px!important;text-align:right}
+.tabp .c{text-align:center}.cfgp{display:grid;grid-template-columns:1fr 80px;gap:4px 8px;align-items:center;font-size:12.5px;margin:6px 0}.cfgp input:not([type=checkbox]),.cfgp select{padding:4px 6px!important}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#14213d;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:99;box-shadow:0 4px 18px #0004}
+
+/* v1.2 carrinho */
+.carrinho{background:#f3f8ff;border:1.5px solid #9cc0ef;border-radius:10px;padding:8px 10px}
+.carrinho .addcar{width:100%;padding:10px;border-radius:9px;font-size:15px;cursor:pointer}
+.contab{background:#14213d;color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;margin-left:4px}
+.carlista{margin:6px 0}.caritem{display:grid;grid-template-columns:64px 1fr auto;gap:8px;align-items:center;background:#fff;border:1px solid #dde;border-radius:8px;padding:6px;margin:5px 0;font-size:12.5px}
+.caritem img{width:64px;height:40px;object-fit:contain;border-radius:4px;background:#fff}.caritem .t{font-weight:700;color:#14213d}.caritem .d{color:#667;font-size:11.5px}
+.caritem .q{display:flex;gap:4px;align-items:center;justify-content:flex-end}.caritem .q input{width:52px!important;padding:3px 5px!important;text-align:right}.caritem .v{font-weight:800;text-align:right;margin-top:3px}
+.caritem button{border:none;background:none;cursor:pointer;font-size:15px;padding:0 2px}
+dialog input,dialog textarea{margin-bottom:4px}dialog .linha button{padding:8px;border-radius:8px;cursor:pointer}
+
+/* v1.2.6 artigo de preço fixo (litofano): cartão de loja */
+.vitrine{flex:1;min-height:0;overflow:auto;background:#f4f5f8;padding:22px}
+.vitrine .cartao{max-width:1100px;margin:0 auto;background:#fff;border:1px solid #e3e5ec;border-radius:16px;box-shadow:0 6px 24px #14213d14;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,1fr);gap:26px;padding:22px}
+.vitrine .galeria .grande{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;background:#efece7;display:block}
+.vitrine .galeria .mini{display:flex;gap:10px;margin-top:10px}
+.vitrine .galeria .mini img{width:92px;aspect-ratio:4/3;object-fit:cover;border-radius:8px;border:2px solid transparent;cursor:pointer;opacity:.8}
+.vitrine .galeria .mini img.sel{border-color:#fca311;opacity:1}
+.vitrine .det h2{margin:4px 0 2px;font-size:24px;color:#14213d;line-height:1.2}
+.vitrine .det .sub{color:#5a6172;font-size:14px;margin-bottom:12px}
+.vitrine .det .preco{font-size:34px;font-weight:800;color:#c0262d;margin:6px 0 2px}
+.vitrine .det .preco small{font-size:13px;font-weight:500;color:#5a6172;margin-left:6px}
+.vitrine .det .selo{display:inline-block;background:#fff3d6;color:#7a4d00;border:1px solid #f5c76a;border-radius:20px;padding:3px 10px;font-size:12px;font-weight:600;margin:6px 0 12px}
+.vitrine .det p{font-size:14px;color:#334;line-height:1.5}
+.vitrine .det ul{list-style:none;padding:0;margin:10px 0 16px}.vitrine .det li{font-size:14px;padding:5px 0 5px 26px;position:relative;border-bottom:1px dashed #e6e8ef}
+.vitrine .det li::before{content:'✔';position:absolute;left:4px;color:#0a7d32;font-weight:700}
+.vitrine .det .comprar{display:flex;gap:10px;align-items:center;margin-top:14px}
+.vitrine .det .comprar input{width:78px;padding:9px;border:1px solid #c9cdd8;border-radius:9px;text-align:right;font-size:15px}
+.vitrine .det .comprar button{flex:1;padding:12px;border-radius:10px;border:1px solid #e08e00;background:#fca311;font-weight:800;font-size:15px;cursor:pointer}
+.vitrine .det .tot{font-size:13px;color:#5a6172;margin-top:8px}
+.vitrine .det .med{font-size:12.5px;color:#5a6172;margin-top:10px}
+.produto-lado{background:#fffaf0;border:1px solid #f0d9a8;border-radius:10px;padding:8px 10px}.produto-lado img{width:100%;border-radius:8px;display:block;margin-bottom:6px}
+.produto-lado ul{margin:4px 0 0 18px;padding:0;font-size:12.5px}
+@media (max-width:1100px){.vitrine .cartao{grid-template-columns:1fr}}
+.info[hidden],#topo .dir[hidden]{display:none}
+
+/* 1.3.0: link de 1 clique (pedido) e versão online para clientes */
+html:not([data-modo=cliente]) .soCliente,.soClienteDlg:not([open]){display:none!important}
+html[data-modo=cliente] .soCliente{display:block}html[data-modo=cliente] header .dica.soCliente{display:block}
+html[data-modo=cliente] .soLocal,html[data-modo=cliente] #btnAtualizar,html[data-modo=cliente] #secMedidas,html[data-modo=cliente] #secCarrinho,
+html[data-modo=cliente] .botoes,html[data-modo=cliente] #detPrecos,html[data-modo=cliente] #info,html[data-modo=cliente] #fonteFicheiro,
+html[data-modo=cliente] #secFonte label.mini,html[data-modo=cliente] #secCores details,html[data-modo=cliente] #secCores>label small{display:none!important}
+.bannerPedido{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:100;display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:12px;font-size:15px;font-weight:700;box-shadow:0 6px 24px #0004;background:#e9f8ee;border:2px solid #0a7d32;color:#0a5d26}
+.bannerPedido.mau{background:#fdecec;border-color:#c0262d;color:#8a1b20}
+.encomendar{background:#fff8ea;border:1.5px solid #fca311;border-radius:10px;padding:10px}
+.encomendar button{width:100%;padding:13px;border-radius:10px;font-size:17px;cursor:pointer;border:1px solid #e08e00}
+.encResumo{background:#f6f7fb;border:1px solid #dde;border-radius:8px;padding:8px 10px;font-size:13px;margin-bottom:6px;line-height:1.5}
+.mel{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+#dlgEncomendar{width:min(520px,94vw);max-height:92vh;overflow:auto}#dlgEncomendar .largo{padding:11px;border-radius:9px;cursor:pointer;margin-top:4px}
+@media (max-width:800px){
+  html[data-modo=cliente] body{height:auto;min-height:100vh}
+  html[data-modo=cliente] header{padding:8px 12px;flex-wrap:wrap;gap:4px}html[data-modo=cliente] header .dica{flex-basis:100%;font-size:12.5px}
+  html[data-modo=cliente] main{flex-direction:column}
+  html[data-modo=cliente] #vista{order:-1;position:sticky;top:0;z-index:5;height:42vh;min-height:240px;border-bottom:2px solid #dde;background:#fff}
+  html[data-modo=cliente] #topo{flex-wrap:wrap;gap:6px;padding:6px 8px;font-size:13px}
+  html[data-modo=cliente] aside{width:100%;border-right:none;overflow:visible;padding:12px 14px 40px}
+  html[data-modo=cliente] select,html[data-modo=cliente] input,html[data-modo=cliente] textarea{font-size:16px!important}
+}
+header .marca{display:flex;align-items:center;gap:8px}.logoMarca{width:40px;height:40px;border-radius:50%;flex:none}
+html[data-modo=cliente] header .marca.soCliente{display:flex}html[data-modo=cliente] .logoMarca{width:52px;height:52px}
+html[data-modo=cliente] .linha>span{min-width:110px}
+.avisoPagamento{background:#eef4ff;border:1.5px solid #9cc0ef;border-radius:8px;padding:8px 10px;font-size:13.5px;line-height:1.4;color:#14213d;font-weight:600;margin:8px 0}

@@ -1,0 +1,94 @@
+{
+  "_ajuda": "Lista de filamentos. Para adicionar uma cor nova copia uma linha e muda o nome e a cor (#RRGGBB). silk:true dá brilho acetinado no render.",
+  "filamentos": [
+    {
+      "id": "silk-dourado",
+      "nome": "Silk Dourado",
+      "cor": "#D4AF37",
+      "silk": true
+    },
+    {
+      "id": "silk-prateado",
+      "nome": "Silk Prateado",
+      "cor": "#C0C0C0",
+      "silk": true
+    },
+    {
+      "id": "silk-cobre",
+      "nome": "Silk Cobre",
+      "cor": "#B87333",
+      "silk": true
+    },
+    {
+      "id": "preto",
+      "nome": "Preto",
+      "cor": "#1E1E1E"
+    },
+    {
+      "id": "branco",
+      "nome": "Branco",
+      "cor": "#F4F4F0"
+    },
+    {
+      "id": "vermelho-cereja",
+      "nome": "Vermelho Cereja",
+      "cor": "#A3182B"
+    },
+    {
+      "id": "chocolate",
+      "nome": "Chocolate",
+      "cor": "#5A3A22"
+    },
+    {
+      "id": "verde-relva",
+      "nome": "Verde Relva",
+      "cor": "#3F9B3A"
+    },
+    {
+      "id": "azul",
+      "nome": "Azul",
+      "cor": "#1F5FBF"
+    },
+    {
+      "id": "laranja",
+      "nome": "Laranja",
+      "cor": "#F26B1D"
+    },
+    {
+      "id": "rosa-pastel",
+      "nome": "Rosa Pastel",
+      "cor": "#F4869A"
+    },
+    {
+      "id": "amarelo",
+      "nome": "Amarelo",
+      "cor": "#F2C400"
+    },
+    {
+      "id": "skin-sp",
+      "nome": "Skin",
+      "cor": "#E8B998"
+    },
+    {
+      "id": "silk-verde-escuro",
+      "nome": "Silk Verde Escuro",
+      "cor": "#1F5A3A",
+      "silk": true
+    },
+    {
+      "id": "rosa-mate",
+      "nome": "Rosa Mate",
+      "cor": "#F2A7B8"
+    },
+    {
+      "id": "lilas-mate",
+      "nome": "Lilás Mate",
+      "cor": "#B39DDB"
+    },
+    {
+      "id": "girassol-artillery",
+      "nome": "Girassol",
+      "cor": "#F7A23B"
+    }
+  ]
+}

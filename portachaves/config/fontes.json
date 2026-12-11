@@ -1,0 +1,19 @@
+{
+  "_ajuda": "Fontes incluídas (ficheiros em /fonts). Todas gratuitas (OFL/Apache). inteiras:true = letras numa só peça (boas para os articulados).",
+  "fontes": [
+    { "nome": "Luckiest Guy", "ficheiro": "LuckiestGuy-Regular.ttf", "inteiras": true },
+    { "nome": "Titan One", "ficheiro": "TitanOne-Regular.ttf", "inteiras": true },
+    { "nome": "Bangers", "ficheiro": "Bangers-Regular.ttf", "inteiras": true },
+    { "nome": "Archivo Black", "ficheiro": "ArchivoBlack-Regular.ttf", "inteiras": true },
+    { "nome": "Anton", "ficheiro": "Anton-Regular.ttf", "inteiras": true },
+    { "nome": "Bebas Neue", "ficheiro": "BebasNeue-Regular.ttf", "inteiras": true },
+    { "nome": "Bungee", "ficheiro": "Bungee-Regular.ttf", "inteiras": true },
+    { "nome": "Righteous", "ficheiro": "Righteous-Regular.ttf", "inteiras": true },
+    { "nome": "Concert One", "ficheiro": "ConcertOne-Regular.ttf", "inteiras": true },
+    { "nome": "Rubik Mono One", "ficheiro": "RubikMonoOne-Regular.ttf", "inteiras": true },
+    { "nome": "Chewy", "ficheiro": "Chewy-Regular.ttf", "inteiras": true },
+    { "nome": "Lobster", "ficheiro": "Lobster-Regular.ttf", "inteiras": false },
+    { "nome": "Pacifico", "ficheiro": "Pacifico-Regular.ttf", "inteiras": false },
+    { "nome": "Great Vibes", "ficheiro": "GreatVibes-Regular.ttf", "inteiras": false }
+  ]
+}

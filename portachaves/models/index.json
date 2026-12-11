@@ -1,0 +1,18 @@
+{
+  "_ajuda": "Modelos disponíveis. Cada modelo é um ficheiro .js nesta pasta. Uma atualização pode juntar ficheiros novos e acrescentar aqui o nome.",
+  "modelos": [
+    "giratorio.js",
+    "articulado.js",
+    "elos.js",
+    "flexivel.js",
+    "contorno.js",
+    "arvore.js",
+    "bola.js",
+    "bola_faixa.js",
+    "camisola.js",
+    "bola_giratoria.js",
+    "gorro.js"
+  ],
+  "maxCores": 4,
+  "maxCoresFuturo": 8
+}

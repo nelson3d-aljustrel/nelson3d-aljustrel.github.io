@@ -1,0 +1,42 @@
+{
+  "_ajuda": "Preços de origem (os da folha A4 da feira). Os teus preços editados na app ficam em precos.json, que as atualizações não apagam.",
+  "versao": 1,
+  "modelos": {
+    "giratorio": {
+      "nome": "Articulado giratório",
+      "umaCor": 6,
+      "duasCores": 7,
+      "manual": false
+    },
+    "flexivel": {
+      "nome": "Articulado flexível",
+      "umaCor": 5,
+      "duasCores": 6,
+      "manual": false
+    },
+    "contorno": {
+      "nome": "Nome com contorno",
+      "umaCor": 4,
+      "duasCores": 5,
+      "manual": false
+    },
+    "logo": {
+      "nome": "Logótipo",
+      "umaCor": 0,
+      "duasCores": 0,
+      "manual": true
+    }
+  },
+  "extraCores34": 1,
+  "extraCores58": 2,
+  "letras": {
+    "limite": 6,
+    "valor": 1,
+    "modo": "fixo"
+  },
+  "desconto": {
+    "ativo": true,
+    "grupo": 3,
+    "valor": 2
+  }
+}

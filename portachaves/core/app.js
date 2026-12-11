@@ -1,0 +1,857 @@
+// PortaChaves3D — interface (pt-PT)
+import * as THREE from '../vendor/three.module.js';
+import { OrbitControls } from '../vendor/OrbitControls.js';
+import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
+import Module from '../vendor/manifold.js';
+import * as opentype from '../vendor/opentype.mjs';
+import { runModel, folgas } from './build.js?v=1.3.1';
+import { build3MF, buildSTL, partesParaExportar } from './export.js?v=1.3.1';
+import { cilindroLimpeza } from './geom.js?v=1.3.1';
+import { vetorizarFicheiro } from './vetorizar.js?v=1.3.1';
+import { carregarPrecos, gravarPrecos, calcular, completar, euro, numero } from './precos.js?v=1.3.1';
+
+const $ = (id) => document.getElementById(id);
+const LS = 'pc3d.estado.v1';
+// 1.3.0: versão online para clientes (html data-modo="cliente") e link de 1 clique «?pedido=…»
+const CLIENTE = document.documentElement.dataset.modo === 'cliente';
+function b64urlEnc(txt) { const u8 = new TextEncoder().encode(txt); let s = ''; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function b64urlDec(t) { t = t.replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; const bin = atob(t); return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))); }
+function lerPedidoURL() { try { const p = new URLSearchParams(location.search).get('pedido'); if (!p) return null; const o = JSON.parse(b64urlDec(p)); return o && o.m ? o : null; } catch (e) { console.error('Pedido inválido', e); return 'erro'; } }
+const PEDIDO = lerPedidoURL();
+const st = { modelos: [], modelo: null, fontes: [], fontCache: {}, filamentos: [], maxCores: 4, versao: {}, imagem: null, res: null, params: {}, slots: [], partSlots: {}, fonte: null };
+let W, scene, camera, renderer, controls, grupo = null, grupoLimp = null, pivots = [], t0 = performance.now();
+
+async function json(u) { const r = await fetch(u + '?t=' + Date.now()); if (!r.ok) throw new Error('Falta ' + u); return r.json(); }
+
+async function init() {
+  setEstado('A carregar…');
+  st.versao = await json('version.json');
+  $('versao').textContent = 'v' + st.versao.versao; $('dlgVersao').textContent = st.versao.versao + ' (' + st.versao.data + ')'; $('dlgNotas').textContent = st.versao.notas || '';
+  const [fil, fon, idx] = await Promise.all([json('config/filamentos.json'), json('config/fontes.json'), json('models/index.json')]);
+  st.filamentos = [...fil.filamentos, ...(CLIENTE ? [] : JSON.parse(localStorage.getItem('pc3d.coresExtra') || '[]'))];
+  st.fontes = fon.fontes; st.maxCores = idx.maxCores || 4; $('maxCores').textContent = st.maxCores;
+  for (const f of idx.modelos) { try { const m = (await import('../models/' + f + '?v=' + st.versao.versao)).default; st.modelos.push(m); } catch (e) { console.error('Modelo com erro', f, e); } }
+  if (CLIENTE) st.modelos = st.modelos.filter(m => !m.produto && m.entrada !== 'imagem'); // online: sem litofano nem logótipo por imagem
+  if (CLIENTE) { try { st.loja = await json('config/loja.json'); } catch (e) { st.loja = {}; } }
+  W = await Module(); W.setup();
+  { // 1.2.9: giratório, coluna e elos passam a «Só o topo» por omissão (base escura + letras por cima).
+    // 1.2.8: altura das letras, espessuras e «altura da cor de cima» passam a ser as da referência do Nelson.
+    const g = JSON.parse(localStorage.getItem(LS) || '{}');
+    if (g.fixosVersao !== '1.2.9') {
+      for (const id of ['giratorio', 'articulado', 'elos', 'flexivel', 'contorno']) { const pm = (g.paramsPorModelo || {})[id]; if (pm) for (const k of ['altura', 'espessura', 'topoAlt']) delete pm[k]; }
+      for (const id of ['giratorio', 'articulado', 'elos']) { const pm = (g.paramsPorModelo || {})[id]; if (pm) delete pm.modoCor; }
+      g.fixosVersao = '1.2.9'; localStorage.setItem(LS, JSON.stringify(g));
+    }
+  }
+  let salvo = JSON.parse(localStorage.getItem(LS) || '{}');
+  const pedidoOK = PEDIDO && PEDIDO !== 'erro' && st.modelos.some(m => m.id === PEDIDO.m);
+  if (pedidoOK) { // aplica o pedido do cliente por cima do que estava gravado
+    const id = PEDIDO.m, padrao = ['silk-dourado', 'preto', 'branco', 'vermelho-cereja', 'verde-relva', 'amarelo', 'chocolate', 'silk-prateado'], s = Array.isArray(PEDIDO.s) ? PEDIDO.s : [];
+    salvo = { ...salvo, _pedido: true, modelo: id, slots: [...s, ...padrao.slice(s.length)], nCores: +PEDIDO.n || 1,
+      paramsPorModelo: { ...(salvo.paramsPorModelo || {}), [id]: PEDIDO.p || {} }, partSlotsPorModelo: { ...(salvo.partSlotsPorModelo || {}), [id]: PEDIDO.ps || {} },
+      textos: { ...(salvo.textos || {}), [id]: PEDIDO.t || '' }, fontes: { ...(salvo.fontes || {}), [id]: PEDIDO.f || '' } };
+  }
+  $('modelo').innerHTML = st.modelos.map(m => `<option value="${m.id}">${m.nome}</option>`).join('');
+  $('fonte').innerHTML = st.fontes.map(f => `<option value="${f.nome}">${f.nome}${f.inteiras ? '' : ' (cursiva)'}</option>`).join('');
+  $('nCores').innerHTML = Array.from({ length: st.maxCores }, (_, i) => `<option>${i + 1}</option>`).join('');
+  st.slots = salvo.slots || ['silk-dourado', 'preto', 'branco', 'vermelho-cereja', 'verde-relva', 'amarelo', 'chocolate', 'silk-prateado'];
+  $('nCores').value = String(Math.min(st.maxCores, salvo.nCores || 2));
+  $('limpeza').checked = CLIENTE ? false : salvo.limpeza !== false;
+  try { st.precos = await carregarPrecos(); } catch (e) { console.error('Preços', e); st.precos = null; }
+  initThree();
+  ligar(); ligarPrecos(); ligarCarrinho(); if (CLIENTE) ligarCliente();
+  await escolherModelo(salvo.modelo && st.modelos.find(m => m.id === salvo.modelo) ? salvo.modelo : st.modelos[0].id, salvo);
+  if (pedidoOK) {
+    $('qtd').value = String(Math.max(1, parseInt(PEDIDO.q) || 1)); atualizarPreco();
+    bannerPedido(`📩 Pedido${PEDIDO.c ? ' de ' + PEDIDO.c : ''} carregado! Confirma e exporta o 3MF.`, 'ok');
+    history.replaceState(null, '', location.pathname);
+  } else if (PEDIDO) bannerPedido('⚠️ Não consegui ler este pedido (link incompleto ou modelo que não existe nesta versão).', 'mau');
+}
+function bannerPedido(t, cls) {
+  const d = document.createElement('div'); d.className = 'bannerPedido ' + cls; d.innerHTML = `<span></span><button class="leve" title="Fechar">✕</button>`;
+  d.querySelector('span').textContent = t; d.querySelector('button').onclick = () => d.remove(); document.body.appendChild(d);
+}
+
+function setEstado(t, cls = '') { $('estado').textContent = t; $('estado').className = cls; }
+const fil = (id) => st.filamentos.find(f => f.id === id) || st.filamentos[0];
+const nCores = () => +$('nCores').value;
+
+async function escolherModelo(id, salvo = {}) {
+  st.modelo = st.modelos.find(m => m.id === id); const m = st.modelo;
+  $('modelo').value = id; $('modeloDesc').textContent = m.descricao || '';
+  { const sm = $('secTexto').querySelector('label small'); if (sm) sm.textContent = m.ajudaTexto || (CLIENTE ? '(um nome por linha = um porta-chaves por nome)' : '(um por linha = vários porta-chaves no mesmo 3MF)'); $('texto').rows = m.linhasJuntas ? 5 : 2; }
+  $('secTexto').hidden = !!m.semTexto; $('secFonte').hidden = !!m.semFonte; $('secImagem').hidden = m.entrada !== 'imagem';
+  const P = !!m.produto; // 1.2.6: artigo de preço fixo (litofano) — sem peças geradas
+  $('secMedidas').hidden = P; $('secCores').hidden = P; $('grpExportar').hidden = P; $('topoBotoes').hidden = P; $('secProduto').hidden = !P;
+  $('canvas3d').hidden = P; $('vitrine').hidden = !P; $('info').hidden = P;
+  if (P) { st.partSlots = {}; st.params = {}; await mostrarProduto(m); guardar(); return; }
+  window.dispatchEvent(new Event('resize')); // o canvas pode ter estado escondido (artigo de preço fixo)
+  const pm = (salvo.paramsPorModelo || JSON.parse(localStorage.getItem(LS) || '{}').paramsPorModelo || {})[id] || {};
+  st.params = {}; for (const p of m.parametros) st.params[p.id] = pm[p.id] ?? p.valor;
+  st.partSlots = {}; for (const p of m.partes) st.partSlots[p.id] = Math.min(p.slot, nCores());
+  const ps = (salvo.partSlotsPorModelo || {})[id];
+  // 1.2.3: ignora cores por parte gravadas quando ficaram todas na Cor 1 (vinham de quando havia só 1 cor)
+  if (ps && (salvo._pedido || !(nCores() > 1 && Object.values(ps).every(v => v === 1)))) Object.assign(st.partSlots, ps);
+  if (!m.semTexto) { const t = (salvo.textos || {})[id]; $('texto').value = t || m.textoPadrao || 'NELSON'; }
+  const fonte = (salvo.fontes || {})[id] || m.fontePadrao || 'Luckiest Guy'; $('fonte').value = fonte; st.fonte = fonte;
+  desenharParams(); desenharCores();
+  await gerar();
+}
+
+// ---------- Artigo de preço fixo (1.2.6: litofano) ----------
+const ehProduto = (it) => !!(it && (it.produto || st.modelos.find(m => m.id === it.modeloId)?.produto));
+const imgCache = {};
+async function imagemDataURL(src) {
+  if (imgCache[src]) return imgCache[src];
+  const b = await (await fetch(src)).blob();
+  return (imgCache[src] = await new Promise((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = erro; fr.readAsDataURL(b); }));
+}
+async function mostrarProduto(m) {
+  const P = m.produto; limparCena(); st.res = null;
+  $('medidas').textContent = P.medidasTexto || ''; $('avisos').textContent = '';
+  const v = $('vitrine');
+  v.innerHTML = `<div class="cartao"><div class="galeria"><img class="grande" src="${P.imagens[0].src}" alt="${esc(P.imagens[0].alt)}">
+      <div class="mini">${P.imagens.map((im, i) => `<img src="${im.src}" alt="${esc(im.alt)}" title="${esc(im.alt)}" data-i="${i}" class="${i ? '' : 'sel'}">`).join('')}</div></div>
+    <div class="det"><h2>${esc(P.titulo)}</h2><div class="sub">${esc(P.subtitulo || '')}</div>
+      <div class="preco" id="vPreco">—</div><div class="selo">Preço fixo · vela LED incluída</div>
+      <p>${esc(P.texto || '')}</p>
+      <ul>${P.inclui.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+      <div class="comprar"><input id="vQtd" type="number" min="1" step="1" value="${Math.max(1, Math.floor(+$('qtd').value || 1))}" title="Quantidade"><button id="vAdd">🛒 Adicionar ao carrinho</button></div>
+      <div class="tot" id="vTot"></div><div class="med">Medidas: ${esc(P.medidasTexto || '')}</div></div></div>`;
+  v.querySelectorAll('.mini img').forEach(im => im.onclick = () => { v.querySelector('.grande').src = im.src; v.querySelector('.grande').alt = im.alt; v.querySelectorAll('.mini img').forEach(x => x.classList.toggle('sel', x === im)); });
+  $('vQtd').oninput = () => { $('qtd').value = String(Math.max(1, Math.floor(+$('vQtd').value || 1))); atualizarPreco(); };
+  $('vAdd').onclick = () => adicionarAoCarrinho().catch(e => toast('Erro: ' + e.message));
+  $('secProduto').innerHTML = `<label>Artigo</label><div class="desc"><b>${esc(P.titulo)}</b> — ${esc(P.subtitulo || '')}</div><ul>${P.inclui.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
+  imagemDataURL(P.miniatura).catch(() => { }); imagemDataURL(P.imagemPDF).catch(() => { });
+  setEstado('Artigo de preço fixo', 'ok'); atualizarPreco();
+}
+
+function desenharParams() {
+  const m = st.modelo; const box = $('params'); box.innerHTML = '';
+  for (const p of m.parametros) {
+    const d = document.createElement('div'); d.className = 'param';
+    if (p.tipo === 'bool') { d.innerHTML = `<label class="mini" style="grid-column:1/3"><input type="checkbox" ${st.params[p.id] ? 'checked' : ''}> ${p.nome}</label>`; d.querySelector('input').onchange = e => { st.params[p.id] = e.target.checked; agendar(); }; }
+    else if (p.tipo === 'escolha') { d.innerHTML = `<span>${p.nome}</span><select>${p.opcoes.map(([v, t]) => `<option value="${v}" ${st.params[p.id] === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`; d.querySelector('select').onchange = e => { st.params[p.id] = e.target.value; if (p.id === 'modoCor') corPorOmissao(); agendar(); }; }
+    else if (p.tipo === 'texto') { d.innerHTML = `<span style="grid-column:1/3">${p.nome}</span><input style="grid-column:1/3" value="${st.params[p.id] || ''}" placeholder="ex.: 0, 1, -0.5">`; d.querySelector('input').oninput = e => { st.params[p.id] = e.target.value; agendar(); }; }
+    else {
+      d.innerHTML = `<span>${p.nome}</span><span class="val"></span><input type="range" min="${p.min}" max="${p.max}" step="${p.passo}" value="${st.params[p.id]}">`;
+      const val = d.querySelector('.val'); const r = d.querySelector('input');
+      const show = () => val.textContent = (+r.value).toLocaleString('pt-PT', { maximumFractionDigits: 2 }) + ' ' + (p.unidade || '');
+      show(); r.oninput = () => { st.params[p.id] = +r.value; show(); agendar(); };
+    }
+    box.appendChild(d);
+  }
+}
+
+// 1.2.3: repõe a cor de cada parte como vem no modelo (ex.: letras Cor 1, base/elos/argola Cor 2)
+function corPorOmissao() {
+  const n = nCores(); for (const p of st.modelo.partes) st.partSlots[p.id] = Math.min(p.slot, n);
+  desenharCores(); recolorir(); guardar();
+}
+function desenharCores() {
+  const n = nCores(); const box = $('slots'); box.innerHTML = '';
+  for (let s = 1; s <= n; s++) {
+    const f = fil(st.slots[s - 1]);
+    const d = document.createElement('div'); d.className = 'slot';
+    d.innerHTML = `<span class="n" style="background:${f.cor}">${s}</span><select>${st.filamentos.map(x => `<option value="${x.id}" ${x.id === f.id ? 'selected' : ''}>${x.nome}</option>`).join('')}</select>`;
+    d.querySelector('select').onchange = e => { st.slots[s - 1] = e.target.value; desenharCores(); recolorir(); guardar(); };
+    box.appendChild(d);
+  }
+  const pb = $('partesCor'); pb.innerHTML = '<label>Que cor vai em cada parte</label>';
+  for (const p of (st.res?.partesDef || st.modelo.partes)) {
+    if (st.partSlots[p.id] > n) st.partSlots[p.id] = n;
+    const d = document.createElement('div'); d.className = 'parte';
+    d.innerHTML = `<span>${p.nome}</span><select>${Array.from({ length: n }, (_, i) => `<option value="${i + 1}" ${st.partSlots[p.id] === i + 1 ? 'selected' : ''}>Cor ${i + 1}</option>`).join('')}</select>`;
+    d.querySelector('select').onchange = e => { st.partSlots[p.id] = +e.target.value; recolorir(); guardar(); };
+    pb.appendChild(d);
+  }
+}
+
+async function carregarFonte(nome) {
+  if (st.fontCache[nome]) return st.fontCache[nome];
+  const f = st.fontes.find(x => x.nome === nome); if (!f) throw new Error('Fonte não encontrada');
+  const buf = await (await fetch('fonts/' + f.ficheiro)).arrayBuffer();
+  return (st.fontCache[nome] = opentype.parse(buf));
+}
+
+const nomes = () => { const l = $('texto').value.split('\n').map(s => s.trim()).filter(Boolean); return st.modelo?.linhasJuntas ? (l.length ? [l.join(' / ')] : []) : l; };  // 1.2.7: árvore = várias linhas num só porta-chaves
+let timer = null; function agendar() { clearTimeout(timer); timer = setTimeout(gerar, 220); }
+
+async function gerar() {
+  const m = st.modelo;
+  try {
+    setEstado('A gerar…');
+    const font = m.semFonte ? null : await carregarFonte(st.fonte);
+    const ctx = { W, font, imagem: st.imagem };
+    const texto = m.semTexto ? '' : (nomes()[0] || '');
+    if (m.entrada === 'imagem' && !st.imagem) { limparCena(); $('medidas').textContent = 'Carrega uma imagem'; setEstado(''); return; }
+    st.res = runModel(ctx, m, texto, st.params);
+    if (st.res.coresDetetadas) { const need = Math.min(st.maxCores, st.res.coresDetetadas.length + 1);
+      if (nCores() < need) { $('nCores').value = String(need); }
+      st.modelo.partes.forEach((p, i) => { st.partSlots[p.id] = Math.min(i + 1, nCores()); }); desenharCores(); }
+    mostrar(st.res);
+    const s = st.res.size; $('medidas').textContent = `${s[0].toFixed(1)} × ${s[1].toFixed(1)} × ${s[2].toFixed(1)} mm`;
+    $('avisos').textContent = (st.res.avisos || []).join(' ');
+    infoPainel();
+    setEstado(`Pronto (${st.res.ms} ms)`, 'ok'); guardar(); atualizarPreco();
+  } catch (e) { console.error(e); setEstado('Erro: ' + e.message, 'mau'); }
+}
+
+function infoPainel() {
+  const r = st.res; let vol = 0; for (const k in r.partes) if (r.partes[k]) vol += r.partes[k].volume();
+  const linhas = [`<span><b>Peças:</b> ${r.pieces.length}</span>`, `<span><b>Volume:</b> ${(vol / 1000).toFixed(2)} cm³ (≈ ${(vol / 1000 * 1.24).toFixed(1)} g a 100%)</span>`];
+  for (const k in (r.info || {})) linhas.push(`<span><b>${k}:</b> ${r.info[k]}</span>`);
+  if (r.pieces.length > 1) {
+    const fg = folgas({ W }, r); const min = Math.min(...fg.map(f => f.folga)); const inter = Math.max(...fg.map(f => f.interseccao));
+    const soltas = r.ignorarSoltas ? [] : r.pieces.filter(pc => W.Manifold.union(Object.values(pc.partes).filter(Boolean)).decompose().filter(c => c.volume() > 0.5).length > 1).map(pc => pc.nome);
+    if (soltas.length) linhas.push(`<span class="mau"><b>Atenção:</b> peça(s) com partes soltas: ${soltas.join(', ')} — experimenta outra fonte.</span>`);
+    linhas.push(`<span class="${min > 0.25 && inter < 1e-6 ? 'ok' : 'mau'}"><b>Verificação das juntas:</b> folga mínima ${min.toFixed(2)} mm, ${inter < 1e-6 ? 'sem peças coladas ✔' : 'PEÇAS SOBREPOSTAS ✖'}</span>`);
+  }
+  $('info').innerHTML = linhas.join('');
+}
+
+// ---------- 3D ----------
+function initThree() {
+  const el = $('canvas3d');
+  renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  el.appendChild(renderer.domElement);
+  scene = new THREE.Scene(); scene.background = new THREE.Color(0xeef0f5);
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+  camera = new THREE.PerspectiveCamera(32, 1, 0.5, 3000);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8890a0, 0.6));
+  const d = new THREE.DirectionalLight(0xffffff, 1.6); d.position.set(-60, -90, 160); scene.add(d);
+  const grid = new THREE.GridHelper(400, 40, 0xc8ccd8, 0xdde0e8); grid.rotation.x = Math.PI / 2; grid.position.z = -0.01; grid.name = 'grelha'; scene.add(grid);
+  controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
+  camera.up.set(0, 0, 1);
+  const resize = () => { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+  window.addEventListener('resize', resize); resize();
+  const loop = () => { requestAnimationFrame(loop); animar(); controls.update(); renderer.render(scene, camera); }; loop();
+}
+
+function material(f) {
+  return new THREE.MeshPhysicalMaterial({ color: new THREE.Color(f.cor), metalness: f.silk ? 0.55 : 0.0, roughness: f.silk ? 0.3 : 0.62, clearcoat: f.silk ? 0.5 : 0.05, clearcoatRoughness: 0.35, sheen: f.silk ? 0.4 : 0, envMapIntensity: f.silk ? 1.25 : 0.6 });
+}
+function geo(m) {
+  const mesh = m.getMesh(); const g = new THREE.BufferGeometry(); const np = mesh.numProp; const V = mesh.vertProperties;
+  const pos = new Float32Array(V.length / np * 3); for (let i = 0; i < V.length / np; i++) { pos[3 * i] = V[i * np]; pos[3 * i + 1] = V[i * np + 1]; pos[3 * i + 2] = V[i * np + 2]; }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(mesh.triVerts, 1));
+  const ng = g.toNonIndexed(); ng.computeVertexNormals(); g.dispose(); return ng;
+}
+// 1.2.8: cilindro de limpeza do bico (Ø11, uma parte por faixa de cor, 15 mm à esquerda do nome) — ver core/geom.js
+const limpezaOn = () => $('limpeza').checked;
+function limpezaDe(r, m, partSlots, nomesC) {
+  if (!limpezaOn() || !r) return null;
+  const ps = partesParaExportar({ partes: r.partesDef || m.partes }, r, partSlots, nomesC);
+  return cilindroLimpeza(W, ps, nomesC);
+}
+function mostrarLimpeza() {
+  if (grupoLimp) { scene.remove(grupoLimp); grupoLimp.traverse(o => { if (o.geometry) o.geometry.dispose(); }); grupoLimp = null; }
+  if (!st.res || !st.modelo || st.modelo.produto) return;
+  const c = limpezaDe(st.res, st.modelo, st.partSlots, nomesCores()); if (!c) return;
+  grupoLimp = new THREE.Group(); grupoLimp.name = 'limpeza';
+  for (const pt of c.partes) { const mesh = new THREE.Mesh(geo(pt.manifold), material(fil(st.slots[pt.slot - 1]))); mesh.userData.limpeza = true; grupoLimp.add(mesh); }
+  scene.add(grupoLimp);
+}
+function limparCena() { if (grupoLimp) { scene.remove(grupoLimp); grupoLimp.traverse(o => { if (o.geometry) o.geometry.dispose(); }); grupoLimp = null; } if (grupo) { scene.remove(grupo); grupo.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } grupo = null; pivots = []; }
+let ultimoTamanho = null;
+function mostrar(res) {
+  limparCena(); grupo = new THREE.Group(); scene.add(grupo);
+  let parent = grupo;
+  res.pieces.forEach((pc, i) => {
+    let holder = parent;
+    if (pc.junta) {
+      const pv = new THREE.Group(); pv.position.set(...pc.junta.pivo); pv.userData = { eixo: new THREE.Vector3(...pc.junta.eixo), i };
+      const inner = new THREE.Group(); inner.position.set(-pc.junta.pivo[0], -pc.junta.pivo[1], -pc.junta.pivo[2]);
+      pv.add(inner); parent.add(pv); pivots.push(pv); holder = inner;
+    } else { const inner = new THREE.Group(); parent.add(inner); holder = inner; }
+    for (const k in pc.partes) { const m = pc.partes[k]; if (!m) continue; const mesh = new THREE.Mesh(geo(m), material(fil(st.slots[(st.partSlots[k] || 1) - 1]))); mesh.userData.parte = k; holder.add(mesh); }
+    parent = holder;
+  });
+  mostrarLimpeza();
+  const key = res.size.map(v => Math.round(v)).join('x') + st.modelo.id;
+  if (key !== ultimoTamanho) { ultimoTamanho = key; vista('iso'); }
+}
+function recolorir() { atualizarPreco(); if (!grupo) return; mostrarLimpeza(); grupo.traverse(o => { if (o.isMesh) { o.material.dispose(); o.material = material(fil(st.slots[(st.partSlots[o.userData.parte] || 1) - 1])); } }); }
+function animar() {
+  const on = $('animar').checked; const t = (performance.now() - t0) / 1000;
+  for (const pv of pivots) { const ax = pv.userData.eixo; const amp = (ax.x || ax.y) ? 0.9 : 0.32;
+    const a = st.pose != null ? (ax.x ? st.pose * (pv.userData.i % 2 ? 1 : -1) : st.pose * 0.35 * Math.sin(pv.userData.i * 1.3)) : (on ? amp * Math.sin(t * 1.6 + pv.userData.i * 0.9) : 0);
+    pv.quaternion.setFromAxisAngle(ax, a); }
+}
+function enquadrar(cam, tipo, aspect = cam.aspect) {
+  const s = st.res ? st.res.size : [80, 20, 10]; const tv = Math.tan(cam.fov * Math.PI / 360);
+  const R = Math.max((s[0] / 2) / (tv * aspect), (Math.max(s[1], s[2]) * 1.3 / 2) / tv) * 1.18;
+  const dir = tipo === 'frente' ? [0, -1, 0.25] : tipo === 'topo' ? [0, -0.0001, 1] : [-0.25, -0.75, 0.62];
+  const v = new THREE.Vector3(...dir).normalize().multiplyScalar(R * 1.05);
+  cam.position.set(v.x, v.y, v.z + s[2] / 2); cam.up.set(0, 0, 1); cam.lookAt(0, 0, s[2] / 2);
+}
+function vista(t) { enquadrar(camera, t); controls.target.set(0, 0, (st.res ? st.res.size[2] : 0) / 2); controls.update(); }
+
+export function renderPNG(w = 2400, h = 1600, fundo = 'branco', fmt = 'image/png', vistaR = 'iso') {
+  const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
+  r.setSize(w, h, false); r.setPixelRatio(1); r.toneMapping = renderer.toneMapping; r.toneMappingExposure = renderer.toneMappingExposure;
+  const cam = new THREE.PerspectiveCamera(30, w / h, 0.5, 3000); enquadrar(cam, vistaR, w / h);
+  const bg = scene.background, grid = scene.getObjectByName('grelha');
+  scene.background = fundo === 'transparente' ? null : new THREE.Color(0xffffff); grid.visible = false; const limpVis = grupoLimp ? grupoLimp.visible : true; if (grupoLimp) grupoLimp.visible = false;   // o cilindro de limpeza não aparece nos renders/PDF do cliente
+  const pm = new THREE.PMREMGenerator(r); const env = scene.environment; scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+  r.setClearColor(0xffffff, fundo === 'transparente' ? 0 : 1);
+  animar(); grupo && grupo.updateMatrixWorld(true); r.render(scene, cam); const url = r.domElement.toDataURL(fmt, 0.92);
+  scene.background = bg; grid.visible = true; if (grupoLimp) grupoLimp.visible = limpVis; scene.environment = env; r.dispose(); pm.dispose();
+  return url;
+}
+
+// ---------- exportar ----------
+function baixar(nome, dados, tipo) { const b = dados instanceof Blob ? dados : new Blob([dados], { type: tipo }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
+const nomeFicheiro = (t) => (t || 'portachaves').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
+async function resultados() {
+  const m = st.modelo; const font = m.semFonte ? null : await carregarFonte(st.fonte);
+  const lista = m.semTexto ? [''] : nomes(); const out = [];
+  for (const t of lista) out.push(runModel({ W, font, imagem: st.imagem }, m, t, st.params));
+  return out;
+}
+const nomesCores = () => Object.fromEntries(Array.from({ length: nCores() }, (_, i) => [i + 1, fil(st.slots[i]).nome]));
+async function exportar3MF() {
+  const rs = await resultados(); const m = st.modelo;
+  const itens = rs.map(r => ({ nome: `${r.texto} - ${m.nome}`, partes: partesParaExportar({ partes: r.partesDef || m.partes }, r, st.partSlots, nomesCores()), limpeza: limpezaDe(r, m, st.partSlots, nomesCores())?.partes }));
+  const data = await build3MF(window.JSZip, itens, { titulo: rs.map(r => r.texto).join(', ') });
+  const nome = `${nomeFicheiro(rs.length > 1 ? rs.length + '_nomes' : rs[0].texto)}_${m.id}.3mf`;
+  baixar(nome, data, 'model/3mf'); setEstado('3MF exportado: ' + nome, 'ok'); return data;
+}
+async function exportarSTL(porParte) {
+  const rs = await resultados(); const m = st.modelo;
+  if (!porParte) { const all = []; let dy = 0; for (const r of rs) { for (const k in r.partes) if (r.partes[k]) all.push(r.partes[k].translate([0, dy, 0])); for (const pt of limpezaDe(r, m, st.partSlots, nomesCores())?.partes || []) all.push(pt.manifold.translate([0, dy, 0])); dy -= r.size[1] + 5; }
+    baixar(`${nomeFicheiro(rs[0].texto)}_${m.id}.stl`, buildSTL(all), 'model/stl'); return; }
+  const zip = new window.JSZip();
+  rs.forEach(r => { for (const p of [...partesParaExportar({ partes: r.partesDef || m.partes }, r, st.partSlots, nomesCores()), ...(limpezaDe(r, m, st.partSlots, nomesCores())?.partes || [])]) zip.file(`${nomeFicheiro(r.texto)}_${nomeFicheiro(p.nome)}.stl`, buildSTL([p.manifold])); });
+  baixar(`${nomeFicheiro(rs[0].texto)}_${m.id}_partes.zip`, await zip.generateAsync({ type: 'blob' }));
+}
+const nomeCurto = (n) => n.replace(/\s+(GEEETECH|Smart Print|SUNLU|eSUN)$/i, '');
+function coresUsadas() {
+  const r = st.res; const m = st.modelo;
+  const defs = (r?.partesDef || m.partes).filter(p => !r || r.partes[p.id]);
+  const porFil = new Map();
+  for (const p of defs) { const f = fil(st.slots[(st.partSlots[p.id] || 1) - 1]); if (!porFil.has(f.id)) porFil.set(f.id, { f, partes: [] }); porFil.get(f.id).partes.push(p.nome); }
+  return { n: porFil.size, lista: [...porFil.values()], defs };
+}
+function orcamento() {
+  if (!st.precos || !st.modelo) return null;
+  const m = st.modelo;
+  if (m.produto) return calcular(st.precos.cfg, { modeloId: m.id, modeloNome: m.nome, itens: [{ nome: m.produto.titulo, letras: 0 }], cores: 1, qtd: $('qtd').value, precoManual: $('precoManual').value, produto: true });
+  const itens = m.semTexto ? [{ nome: m.nome, letras: 0 }] : nomes().map(n => ({ nome: n, letras: m.linhasJuntas ? 0 : n.replace(/\s/g, '').length }));
+  if (!itens.length) return null;
+  return calcular(st.precos.cfg, { modeloId: m.id, modeloNome: m.nome, itens, cores: coresUsadas().n, qtd: $('qtd').value, precoManual: $('precoManual').value });
+}
+function atualizarPreco() {
+  const box = $('precoBox'); if (!box) return; const o = orcamento();
+  $('qtdAjuda').textContent = st.modelo?.produto ? '(n.º de litofanos)' : nomes().length > 1 && !st.modelo?.semTexto ? `(cópias de cada um dos ${nomes().length} nomes)` : '(n.º de porta-chaves)';
+  if (st.modelo?.produto && $('vPreco')) {
+    if (!o || o.aCombinar) { $('vPreco').textContent = 'Preço a combinar'; $('vTot').textContent = o?.motivo || ''; }
+    else { $('vPreco').innerHTML = `${euro(o.linhas[0].unit)}<small>por unidade</small>`; $('vTot').textContent = o.unidades > 1 ? `${o.unidades} × ${euro(o.linhas[0].unit)} = ${euro(o.total)}` : '';
+      if (document.activeElement !== $('vQtd')) $('vQtd').value = String(o.qtd); }
+  }
+  if (!o) { box.innerHTML = '—'; return; }
+  if (o.aCombinar) { box.innerHTML = `<div class="l"><b>Preço:</b><span class="tot">a combinar</span></div><div class="d">${o.motivo}</div>`; return; }
+  const L = o.linhas.map(l => `<div class="l"><span>«${esc(l.nome)}» · ${euro(l.unit)} × ${l.qtd}</span><b>${euro(l.subtotal)}</b></div><div class="d">${l.detalhe}</div>`).join('');
+  box.innerHTML = L + (o.desconto ? `<div class="l"><span>Desconto (${o.descontoTexto}) × ${o.grupos}</span><b>−${euro(o.desconto)}</b></div>` : '') +
+    `<div class="l" style="margin-top:4px;border-top:1px solid #f0d090;padding-top:4px"><span><b>Total</b> (${o.unidades} un.)</span><span class="tot">${euro(o.total)}</span></div>`;
+}
+const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function textoPropostaProduto() {
+  const m = st.modelo; const P = m.produto; const o = orcamento();
+  const L = ['Olá! 😊 Aqui fica a proposta do teu litofano:', '', `🖼️ Artigo: ${P.titulo} — ${P.subtitulo}`, `📦 Inclui: ${P.inclui.join('; ')}`];
+  if (o && !o.aCombinar) { L.push(`🔢 Quantidade: ${o.unidades}`); L.push(`💶 Total: ${euro(o.total)}` + (o.unidades > 1 ? ` (${o.unidades} × ${euro(o.linhas[0].unit)})` : '')); }
+  else L.push(`🔢 Quantidade: ${o ? o.unidades : 1}`, '💶 Preço: a combinar');
+  L.push('', 'Envia-me a foto que queres no litofano.', 'Feito por encomenda em Aljustrel, impresso em 3D em PLA.', 'Nelson Varela');
+  return L.join('\n');
+}
+function textoProposta() {
+  if (st.modelo.produto) return textoPropostaProduto();
+  const m = st.modelo; const o = orcamento(); const c = coresUsadas();
+  const L = ['Olá! 😊 Aqui fica a proposta do teu porta-chaves:', '', `🔑 Modelo: ${m.nome}`];
+  if (!m.semTexto) L.push(`✏️ ${nomes().length > 1 ? 'Nomes' : 'Nome'}: ${nomes().join(', ')}` + (m.semFonte ? '' : ` (letra ${st.fonte})`));
+  L.push(`🎨 Cores: ${c.lista.map(x => `${nomeCurto(x.f.nome)} (${[...new Set(x.partes.map(t => t.replace(/\s*\(.*?\)/g, '').toLowerCase()))].join(', ')})`).join(' + ')}`);
+  if (o && !o.aCombinar) {
+    L.push(`📦 Quantidade: ${o.unidades}`);
+    const units = [...new Set(o.linhas.map(l => l.unit))];
+    L.push(`💶 Total: ${euro(o.total)}` + (units.length === 1 && o.unidades > 1 ? ` (${o.unidades} × ${euro(units[0])}${o.desconto ? ` − ${euro(o.desconto)} de desconto` : ''})` : (o.desconto ? ` (já com ${euro(o.desconto)} de desconto)` : '')));
+  } else L.push(`📦 Quantidade: ${o ? o.unidades : 1}`, '💶 Preço: a combinar');
+  L.push('', 'Feito por encomenda em Aljustrel, impresso em 3D em PLA.', 'Nelson Varela');
+  return L.join('\n');
+}
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+async function copiar(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {
+    const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { } ta.remove(); return ok;
+  }
+}
+async function copiarProposta() { const t = textoProposta(); const ok = await copiar(t); toast(ok ? '📋 Texto copiado — cola no WhatsApp, Facebook ou email' : 'Não consegui copiar. Seleciona e copia à mão.'); if (!ok) prompt('Copia este texto:', t); return t; }
+async function partilharProposta() {
+  const t = textoProposta(); const titulo = st.modelo.produto ? 'Proposta de litofano' : 'Proposta de porta-chaves';
+  if (navigator.share) {
+    try {
+      const doc = await exportarPDF({ baixar: false }); const file = new File([doc.output('blob')], nomePDF(), { type: 'application/pdf' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ title: titulo, text: t, files: [file] }); return 'ficheiro'; }
+      await navigator.share({ title: titulo, text: t }); return 'texto';
+    } catch (e) { if (e.name === 'AbortError') return 'cancelado'; console.warn('share', e); }
+  }
+  await copiarProposta(); return 'copiado';
+}
+const nomePDF = () => st.modelo.produto ? `Proposta_${$('pdfCliente').value.trim() ? nomeFicheiro($('pdfCliente').value) + '_' : ''}${st.modelo.id}.pdf` : `Proposta_${nomeFicheiro(nomes()[0] || 'logo')}_${st.modelo.id}.pdf`;
+
+async function exportarPDFProduto({ baixar: descarregar = true } = {}) {
+  const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'mm', format: 'a4' }); const m = st.modelo; const P = m.produto;
+  const img = await imagemDataURL(P.imagemPDF);
+  doc.setFillColor(20, 33, 61); doc.rect(0, 0, 210, 28, 'F'); doc.setTextColor(255, 255, 255); doc.setFontSize(20); doc.setFont(undefined, 'normal'); doc.text('Proposta de litofano personalizado', 14, 13);
+  doc.setFontSize(11); doc.text('Nelson Varela · Impressão 3D · Aljustrel', 14, 21); doc.setTextColor(20, 20, 20);
+  doc.addImage(img, 'JPEG', 25, 32, 160, 100);
+  let y = 141; doc.setFontSize(16); doc.setFont(undefined, 'bold'); doc.text(P.titulo, 14, y); y += 6.5;
+  doc.setFontSize(11); doc.setFont(undefined, 'normal'); doc.setTextColor(90); doc.text(P.subtitulo || '', 14, y); doc.setTextColor(20, 20, 20); y += 8;
+  const linha = (k, v) => { doc.setFont(undefined, 'bold'); doc.text(k, 14, y); doc.setFont(undefined, 'normal'); const t = doc.splitTextToSize(String(v), 140); doc.text(t, 52, y); y += 6.5 * t.length; };
+  if ($('pdfCliente').value) linha('Cliente:', $('pdfCliente').value);
+  linha('Artigo:', m.nome); linha('Medidas:', P.medidasTexto || '');
+  doc.setFont(undefined, 'bold'); doc.text('Inclui:', 14, y); doc.setFont(undefined, 'normal'); for (const t of P.inclui) { doc.text('• ' + t, 52, y); y += 6.5; }
+  const o = orcamento(); y += 4; const topo = y;
+  doc.setFillColor(255, 248, 234); doc.setDrawColor(252, 163, 17); doc.setLineWidth(0.6);
+  doc.roundedRect(12, topo - 6, 186, o && !o.aCombinar ? 28.5 : 16, 3, 3, 'FD'); doc.setLineWidth(0.2);
+  if (!o || o.aCombinar) { doc.setFontSize(16); doc.setFont(undefined, 'bold'); doc.text('Preço: a combinar', 16, y + 2); y += 14; }
+  else {
+    doc.setFontSize(10); doc.setFont(undefined, 'bold'); doc.setTextColor(80);
+    doc.text('Artigo', 16, y); doc.text('Preço unit.', 128, y, { align: 'right' }); doc.text('Qtd.', 150, y, { align: 'right' }); doc.text('Valor', 194, y, { align: 'right' }); y += 6.5;
+    doc.setTextColor(20, 20, 20); doc.setFontSize(11); doc.setFont(undefined, 'normal');
+    for (const l of o.linhas) { doc.text(P.titulo, 16, y); doc.text(euro(l.unit), 128, y, { align: 'right' }); doc.text(String(l.qtd), 150, y, { align: 'right' }); doc.text(euro(l.subtotal), 194, y, { align: 'right' }); y += 6.5; }
+    doc.setDrawColor(240, 208, 144); doc.line(16, y - 3.5, 194, y - 3.5); y += 3;
+    doc.setFontSize(16); doc.setFont(undefined, 'bold'); doc.text(`Total (${o.unidades} ${o.unidades === 1 ? 'unidade' : 'unidades'})`, 16, y); doc.setTextColor(192, 38, 45); doc.text(euro(o.total), 194, y, { align: 'right' }); doc.setTextColor(20, 20, 20); y += 10;
+  }
+  doc.setFont(undefined, 'normal'); doc.setFontSize(11);
+  if ($('pdfNotas').value) { const t = doc.splitTextToSize($('pdfNotas').value, 182); doc.text(t, 14, y); y += t.length * 5; }
+  doc.setFontSize(9); doc.setTextColor(110); doc.text(`Impresso em PLA. Imagem ilustrativa (litofano aceso com a vela LED): o resultado depende da foto. ${new Date().toLocaleDateString('pt-PT')}`, 14, 288); doc.setTextColor(20, 20, 20);
+  if (descarregar) { doc.save(nomePDF()); setEstado('PDF gerado: ' + nomePDF(), 'ok'); }
+  return doc;
+}
+async function exportarPDF({ baixar: descarregar = true } = {}) {
+  if (st.modelo.produto) return exportarPDFProduto({ baixar: descarregar });
+  const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const img = renderPNG(2000, 1250, 'branco', 'image/jpeg'); const r = st.res; const m = st.modelo;
+  const cab = () => { doc.setFillColor(20, 33, 61); doc.rect(0, 0, 210, 28, 'F'); doc.setTextColor(255, 255, 255); doc.setFontSize(20); doc.setFont(undefined, 'normal'); doc.text('Proposta de porta-chaves personalizado', 14, 13);
+    doc.setFontSize(11); doc.text('Nelson Varela · Impressão 3D · Aljustrel', 14, 21); doc.setTextColor(20, 20, 20); };
+  const rodape = () => { doc.setFontSize(9); doc.setTextColor(110); doc.setFont(undefined, 'normal'); doc.text(`Impresso em PLA. Imagem ilustrativa: as cores reais podem variar ligeiramente. ${new Date().toLocaleDateString('pt-PT')}`, 14, 288); doc.setTextColor(20, 20, 20); };
+  cab(); doc.addImage(img, 'JPEG', 25, 32, 160, 100);
+  let y = 140; const espaco = (h) => { if (y + h > 280) { rodape(); doc.addPage(); cab(); y = 38; } };
+  doc.setFontSize(16); doc.text(doc.splitTextToSize(m.semTexto ? 'Logótipo' : `«${nomes().join('», «')}»`, 182), 14, y); y += 8 + 6 * Math.max(0, doc.splitTextToSize(`«${nomes().join('», «')}»`, 182).length - 1);
+  doc.setFontSize(11);
+  const linha = (k, v) => { espaco(7); doc.setFont(undefined, 'bold'); doc.text(k, 14, y); doc.setFont(undefined, 'normal'); doc.text(String(v), 52, y); y += 6.5; };
+  if ($('pdfCliente').value) linha('Cliente:', $('pdfCliente').value);
+  linha('Modelo:', m.nome); if (!m.semFonte) linha('Tipo de letra:', st.fonte);
+  linha('Medidas:', `${r.size[0].toFixed(1)} × ${r.size[1].toFixed(1)} × ${r.size[2].toFixed(1)} mm` + (nomes().length > 1 ? ' (1.º nome)' : ''));
+  doc.setFont(undefined, 'bold'); doc.text('Cores:', 14, y); doc.setFont(undefined, 'normal');
+  for (const p of coresUsadas().defs) { espaco(7); const f = fil(st.slots[(st.partSlots[p.id] || 1) - 1]); const hx = parseInt(String(f.cor).replace('#', ''), 16);
+    doc.setFillColor((hx >> 16) & 255, (hx >> 8) & 255, hx & 255); doc.setDrawColor(120); doc.roundedRect(52, y - 4, 6, 5, 1, 1, 'FD'); doc.text(`${p.nome}: ${f.nome}`, 61, y); y += 6.5; }
+  // --- Preço (sempre visível) ---
+  const o = orcamento(); y += 3;
+  const nL = o && !o.aCombinar ? o.linhas.length : 0; espaco(26 + nL * 6.5 + (o?.desconto ? 6.5 : 0));
+  const topo = y; doc.setFillColor(255, 248, 234); doc.setDrawColor(252, 163, 17); doc.setLineWidth(0.6);
+  const alt = o && !o.aCombinar ? 22 + nL * 6.5 + (o.desconto ? 6.5 : 0) : 16;
+  doc.roundedRect(12, topo - 6, 186, alt, 3, 3, 'FD'); doc.setLineWidth(0.2);
+  if (!o || o.aCombinar) { doc.setFontSize(16); doc.setFont(undefined, 'bold'); doc.text('Preço: a combinar', 16, y + 2); y += 14; }
+  else {
+    doc.setFontSize(10); doc.setFont(undefined, 'bold'); doc.setTextColor(80);
+    doc.text('Porta-chaves', 16, y); doc.text('Preço unit.', 128, y, { align: 'right' }); doc.text('Qtd.', 150, y, { align: 'right' }); doc.text('Valor', 194, y, { align: 'right' }); y += 6.5;
+    doc.setTextColor(20, 20, 20); doc.setFontSize(11);
+    for (const l of o.linhas) { doc.setFont(undefined, 'normal'); doc.text(doc.splitTextToSize(`«${l.nome}» · ${l.detalhe}`, 92)[0], 16, y); doc.text(euro(l.unit), 128, y, { align: 'right' }); doc.text(String(l.qtd), 150, y, { align: 'right' }); doc.text(euro(l.subtotal), 194, y, { align: 'right' }); y += 6.5; }
+    if (o.desconto) { doc.setTextColor(10, 125, 50); doc.text(`Desconto: ${o.descontoTexto} (× ${o.grupos})`, 16, y); doc.text('- ' + euro(o.desconto), 194, y, { align: 'right' }); doc.setTextColor(20, 20, 20); y += 6.5; }
+    doc.setDrawColor(240, 208, 144); doc.line(16, y - 3.5, 194, y - 3.5); y += 3;
+    doc.setFontSize(16); doc.setFont(undefined, 'bold'); doc.text(`Total (${o.unidades} ${o.unidades === 1 ? 'unidade' : 'unidades'})`, 16, y); doc.setTextColor(192, 38, 45); doc.text(euro(o.total), 194, y, { align: 'right' }); doc.setTextColor(20, 20, 20); y += 10;
+  }
+  doc.setFont(undefined, 'normal'); doc.setFontSize(11);
+  if ($('pdfNotas').value) { const t = doc.splitTextToSize($('pdfNotas').value, 182); espaco(t.length * 5 + 2); doc.text(t, 14, y); y += t.length * 5; }
+  rodape();
+  if (descarregar) { doc.save(nomePDF()); setEstado('PDF gerado: ' + nomePDF(), 'ok'); }
+  return doc;
+}
+
+// ---------- Tabela de preços (editável) ----------
+function desenharTabelaPrecos() {
+  const box = $('tabPrecos'); if (!st.precos) { box.innerHTML = '<p class="mau">Não consegui ler os preços.</p>'; return; }
+  const c = st.precos.cfg; const ids = [...new Set([...st.modelos.map(m => m.id), ...Object.keys(c.modelos)])];
+  const nomeDe = (id) => c.modelos[id]?.nome || st.modelos.find(m => m.id === id)?.nome || id;
+  const v = (x) => (x ?? '') === '' ? '' : String(x).replace('.', ',');
+  box.innerHTML = `<table class="tabp"><tr><th>Modelo</th><th>1 cor €</th><th>2 cores €</th><th class="c">Manual</th></tr>` +
+    ids.map(id => { const d = c.modelos[id] || { umaCor: '', duasCores: '', manual: true };
+      return `<tr data-id="${id}"><td>${esc(nomeDe(id))}</td><td><input data-k="umaCor" value="${v(d.umaCor)}"></td><td><input data-k="duasCores" value="${v(d.duasCores)}"></td><td class="c"><input type="checkbox" data-k="manual" ${d.manual ? 'checked' : ''}></td></tr>`; }).join('') + '</table>' +
+    `<div class="cfgp"><span>Extra por 3–4 cores (€)</span><input id="pExtra34" value="${v(c.extraCores34)}">
+     <span>Extra por 5–8 cores (€)</span><input id="pExtra58" value="${v(c.extraCores58)}">
+     <span>Nome com mais de … letras</span><input id="pLimite" type="number" min="0" value="${c.letras.limite}">
+     <span>… paga mais (€)</span><input id="pLetraValor" value="${v(c.letras.valor)}">
+     <span>Como conta o extra</span><select id="pLetraModo"><option value="fixo" ${c.letras.modo !== 'porLetra' ? 'selected' : ''}>valor fixo</option><option value="porLetra" ${c.letras.modo === 'porLetra' ? 'selected' : ''}>por letra a mais</option></select>
+     <span><label class="mini"><input type="checkbox" id="pDescAtivo" ${c.desconto.ativo ? 'checked' : ''}> Desconto: leva …</label></span><input id="pDescGrupo" type="number" min="2" value="${c.desconto.grupo}">
+     <span>… paga menos (€) <small>(por cada grupo completo)</small></span><input id="pDescValor" value="${v(c.desconto.valor)}"></div>
+     <p class="desc">«Manual» = sem preço fixo: escreve o preço no campo «Preço manual por unidade». Silk e cores normais têm o mesmo preço.</p>`;
+  box.querySelectorAll('input,select').forEach(el => { el.oninput = el.onchange = () => { lerTabelaPrecos(); atualizarPreco(); $('precosEstado').textContent = 'Alterações por gravar…'; }; });
+}
+function lerTabelaPrecos() {
+  const c = st.precos.cfg; const n = (id, def) => { const x = numero($(id).value); return isNaN(x) ? def : x; };
+  $('tabPrecos').querySelectorAll('tr[data-id]').forEach(tr => { const id = tr.dataset.id; const d = c.modelos[id] = c.modelos[id] || { nome: st.modelos.find(m => m.id === id)?.nome || id };
+    tr.querySelectorAll('input').forEach(i => { if (i.dataset.k === 'manual') d.manual = i.checked; else { const x = numero(i.value); d[i.dataset.k] = isNaN(x) ? 0 : x; } }); });
+  c.extraCores34 = n('pExtra34', 0); c.extraCores58 = n('pExtra58', 0);
+  c.letras = { limite: Math.max(0, Math.floor(n('pLimite', 0))), valor: n('pLetraValor', 0), modo: $('pLetraModo').value };
+  c.desconto = { ativo: $('pDescAtivo').checked, grupo: Math.max(2, Math.floor(n('pDescGrupo', 3))), valor: n('pDescValor', 0) };
+}
+function ligarPrecos() {
+  desenharTabelaPrecos();
+  if (st.precos?.origem === 'pendente') $('precosEstado').textContent = '⚠️ Há preços guardados só no browser (ainda não no ficheiro). Carrega em «Guardar preços».';
+  $('qtd').oninput = atualizarPreco; $('precoManual').oninput = atualizarPreco;
+  $('bCopiar').onclick = () => copiarProposta();
+  $('bPartilhar').onclick = () => partilharProposta();
+  $('bPartilhar').title = navigator.share ? 'Abre a folha de partilha do Mac (Mensagens, Mail, WhatsApp…)' : 'Este browser não tem partilha: copia o texto';
+  $('bGuardarPrecos').onclick = async () => { lerTabelaPrecos(); const r = await gravarPrecos(st.precos.cfg);
+    $('precosEstado').innerHTML = r.ok ? '<span class="ok">✔ Preços gravados em config/precos.json</span>' : `<span class="mau">Gravei só neste browser (o servidor não respondeu: ${r.erro}). Fecha a janela do PortaChaves3D, volta a abrir e carrega outra vez em «Guardar preços».</span>`; atualizarPreco(); };
+  $('bReporPrecos').onclick = () => { if (!confirm('Repor os preços da folha A4? (Ainda tens de carregar em «Guardar preços».)')) return; st.precos.cfg = completar(structuredClone(st.precos.padrao), st.precos.padrao); desenharTabelaPrecos(); atualizarPreco(); $('precosEstado').textContent = 'Preços da folha repostos — carrega em «Guardar preços».'; };
+}
+
+function guardar() {
+  const s = JSON.parse(localStorage.getItem(LS) || '{}');
+  s.modelo = st.modelo.id; s.slots = st.slots; s.nCores = nCores(); s.limpeza = limpezaOn();
+  s.paramsPorModelo = s.paramsPorModelo || {}; s.paramsPorModelo[st.modelo.id] = st.params;
+  s.partSlotsPorModelo = s.partSlotsPorModelo || {}; s.partSlotsPorModelo[st.modelo.id] = st.partSlots;
+  s.textos = s.textos || {}; if (!st.modelo.semTexto) s.textos[st.modelo.id] = $('texto').value;
+  s.fontes = s.fontes || {}; s.fontes[st.modelo.id] = st.fonte;
+  localStorage.setItem(LS, JSON.stringify(s));
+}
+
+function ligar() {
+  $('modelo').onchange = e => escolherModelo(e.target.value, JSON.parse(localStorage.getItem(LS) || '{}'));
+  $('texto').oninput = () => { agendar(); atualizarPreco(); };
+  $('fonte').onchange = e => { st.fonte = e.target.value; agendar(); };
+  $('fonteFicheiro').onchange = async e => { const f = e.target.files[0]; if (!f) return; const font = opentype.parse(await f.arrayBuffer()); const nome = 'Minha: ' + f.name; st.fontCache[nome] = font; st.fontes.push({ nome, ficheiro: null, inteiras: true }); $('fonte').insertAdjacentHTML('beforeend', `<option>${nome}</option>`); $('fonte').value = nome; st.fonte = nome; agendar(); };
+  $('nCores').onchange = () => { corPorOmissao(); };
+  $('btnNovaCor').onclick = () => { const nome = $('novaNome').value.trim(); if (!nome) return; const c = { id: 'extra-' + Date.now(), nome, cor: $('novaCor').value, silk: $('novaSilk').checked };
+    const ex = JSON.parse(localStorage.getItem('pc3d.coresExtra') || '[]'); ex.push(c); localStorage.setItem('pc3d.coresExtra', JSON.stringify(ex)); st.filamentos.push(c); desenharCores(); $('novaNome').value = ''; setEstado('Cor guardada: ' + nome, 'ok'); };
+  $('imagem').onchange = async e => { const f = e.target.files[0]; if (!f) return; setEstado('A vetorizar…'); try { const v = await vetorizarFicheiro(f, st.params.cores || 2); st.imagem = v; $('imgPreview').src = v.previewURL; await gerar(); } catch (err) { setEstado('Erro ao vetorizar: ' + err.message, 'mau'); } };
+  $('limpeza').onchange = () => { mostrarLimpeza(); guardar(); };
+  $('b3mf').onclick = () => exportar3MF().catch(e => setEstado('Erro: ' + e.message, 'mau'));
+  $('bstl').onclick = () => exportarSTL(false).catch(e => setEstado('Erro: ' + e.message, 'mau'));
+  $('bstlzip').onclick = () => exportarSTL(true).catch(e => setEstado('Erro: ' + e.message, 'mau'));
+  $('bpng').onclick = () => { const u = renderPNG(2400, 1600, $('fundo').value); fetch(u).then(r => r.blob()).then(b => baixar(`Render_${nomeFicheiro(nomes()[0] || 'logo')}_${st.modelo.id}.png`, b)); };
+  $('bpdf').onclick = () => exportarPDF().catch(e => setEstado('Erro PDF: ' + e.message, 'mau'));
+  $('vFrente').onclick = () => vista('frente'); $('vTopo').onclick = () => vista('topo'); $('vIso').onclick = () => vista('iso');
+  $('btnAtualizar').onclick = () => $('dlgAtualizar').showModal();
+}
+
+// ---------- Carrinho do cliente (v1.2) ----------
+const LSC = 'pc3d.carrinho.v1';
+let carrinho = (() => { try { return JSON.parse(localStorage.getItem(LSC) || '[]'); } catch (e) { return []; } })();
+let ultimaEncomenda = null;
+function guardarCarrinho() {
+  try { localStorage.setItem(LSC, JSON.stringify(carrinho)); return true; }
+  catch (e) { toast('⚠️ O carrinho está cheio demais para guardar no browser: faz o checkout ou remove itens.'); return false; }
+}
+const coresTexto = (cores) => cores.map(c => `${c.nome}${c.partes?.length ? ' (' + c.partes.join(', ') + ')' : ''}`).join(' + ');
+const valorItem = (it) => it.linhas.reduce((a, l) => a + l.unit, 0) * it.qtd;
+const unidadesItem = (it) => it.linhas.length * it.qtd;
+const tituloItem = (it) => ehProduto(it) ? (it.titulo || 'Litofano curvo (foto do cliente)') : it.nomes.length ? `«${it.nomes.join('», «')}»` : 'Logótipo';
+// 1.2.6: «porta-chaves» só quando o carrinho só tem porta-chaves; com o litofano passa a «artigo(s)»
+const soPortaChaves = () => !carrinho.some(ehProduto);
+const palavraUn = (n) => soPortaChaves() ? 'porta-chaves' : (n === 1 ? 'artigo' : 'artigos');
+const descItem = (it) => ehProduto(it) ? (it.incluiCurto || it.inclui || []).join(' · ') : coresTexto(it.cores);
+
+async function adicionarAoCarrinho() {
+  const m = st.modelo;
+  if (m.produto) return adicionarProduto(m);
+  if (!st.res) { toast('Gera primeiro o porta-chaves (falta texto ou imagem).'); return null; }
+  const o = orcamento();
+  if (!o) { toast('Escreve o nome antes de adicionar.'); return null; }
+  if (o.aCombinar) { toast('Este modelo não tem preço na tabela: escreve o «Preço manual por unidade» e volta a adicionar.'); return null; }
+  const c = coresUsadas();
+  const item = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    modeloId: m.id, modeloNome: m.nome, nomes: m.semTexto ? [] : nomes(), fonte: m.semFonte ? null : st.fonte,
+    params: structuredClone(st.params), nCores: nCores(), slots: st.slots.slice(0, nCores()), partSlots: { ...st.partSlots },
+    cores: c.lista.map(x => ({ nome: nomeCurto(x.f.nome), cor: x.f.cor, partes: [...new Set(x.partes.map(t => t.replace(/\s*\(.*?\)/g, '').toLowerCase()))] })),
+    qtd: o.qtd, linhas: o.linhas.map(l => ({ nome: l.nome, unit: l.unit, detalhe: l.detalhe })),
+    medidas: st.res.size.map(v => +v.toFixed(1)), thumb: renderPNG(640, 400, 'branco', 'image/jpeg'),
+    imagem: m.entrada === 'imagem' && st.imagem ? { camadas: st.imagem.camadas } : null, criado: new Date().toISOString(),
+  };
+  carrinho.push(item);
+  if (!guardarCarrinho()) { carrinho.pop(); return null; }
+  desenharCarrinho(); toast(`🛒 Adicionado: ${tituloItem(item)} (${carrinho.length} no carrinho)`);
+  return item;
+}
+async function adicionarProduto(m) {
+  const o = orcamento();
+  if (!o || o.aCombinar) { toast('Este artigo não tem preço na tabela: escreve o «Preço manual por unidade» e volta a adicionar.'); return null; }
+  const P = m.produto; let thumb = '';
+  try { thumb = await imagemDataURL(P.miniatura); } catch (e) { console.warn('miniatura', e); }
+  const item = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), produto: true,
+    modeloId: m.id, modeloNome: m.nome, titulo: P.titulo, inclui: P.inclui.slice(), incluiCurto: (P.incluiCurto || P.inclui).slice(), nomes: [], fonte: null,
+    params: {}, nCores: 0, slots: [], partSlots: {}, cores: [],
+    qtd: o.qtd, linhas: o.linhas.map(l => ({ nome: l.nome, unit: l.unit, detalhe: l.detalhe })),
+    medidas: P.medidas.slice(), thumb, imagem: null, criado: new Date().toISOString(),
+  };
+  carrinho.push(item);
+  if (!guardarCarrinho()) { carrinho.pop(); return null; }
+  desenharCarrinho(); toast(`🛒 Adicionado: ${tituloItem(item)} (${carrinho.length} no carrinho)`);
+  return item;
+}
+function totalCarrinho() {
+  // o desconto «leva N, paga menos» é dos porta-chaves: os artigos de preço fixo (litofano) não contam
+  let sub = 0, un = 0, unPC = 0, subPC = 0; for (const it of carrinho) { const v = valorItem(it), u = unidadesItem(it); sub += v; un += u; if (!ehProduto(it)) { unPC += u; subPC += v; } }
+  const D = st.precos?.cfg?.desconto || {}; let grupos = 0, desconto = 0;
+  if (D.ativo && +D.grupo > 1 && +D.valor > 0) { grupos = Math.floor(unPC / +D.grupo); desconto = Math.min(subPC, grupos * +D.valor); }
+  return { subtotal: sub, unidades: un, unidadesPC: unPC, grupos, desconto, total: sub - desconto, descontoTexto: `Leva ${D.grupo}, paga menos ${euro(+D.valor || 0)}${unPC !== un ? ' nos porta-chaves' : ''}` };
+}
+function desenharCarrinho() {
+  const box = $('carLista'); if (!box) return;
+  $('carConta').textContent = String(carrinho.length);
+  if (!carrinho.length) { box.innerHTML = '<p class="desc">Ainda vazio. Escolhe um modelo ou artigo e carrega em «Adicionar ao carrinho».</p>'; $('carTotal').hidden = true; return; }
+  box.innerHTML = carrinho.map((it, i) => `<div class="caritem" data-i="${i}"><img src="${it.thumb}" alt="">
+    <div><div class="t">${i + 1}. ${esc(tituloItem(it))}</div><div class="d">${esc(it.modeloNome)}${it.fonte ? ' · ' + esc(it.fonte) : ''}</div><div class="d">${esc(descItem(it))}</div>
+      <div class="d">${it.linhas.length > 1 ? it.linhas.length + ' nomes · ' : ''}${euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length)} / un.</div></div>
+    <div><div class="q"><input type="number" min="1" step="1" value="${it.qtd}" title="Quantidade"><button title="Remover" data-rm="${i}">✖</button></div><div class="v">${euro(valorItem(it))}</div></div></div>`).join('');
+  box.querySelectorAll('.caritem').forEach(el => {
+    const i = +el.dataset.i;
+    el.querySelector('input').onchange = (e) => { carrinho[i].qtd = Math.max(1, Math.floor(+e.target.value || 1)); guardarCarrinho(); desenharCarrinho(); };
+    el.querySelector('[data-rm]').onclick = () => { carrinho.splice(i, 1); guardarCarrinho(); desenharCarrinho(); };
+  });
+  const t = totalCarrinho(); const tb = $('carTotal'); tb.hidden = false;
+  tb.innerHTML = `<div class="l"><span>Subtotal (${t.unidades} un.)</span><b>${euro(t.subtotal)}</b></div>` +
+    (t.desconto ? `<div class="l"><span>Desconto (${t.descontoTexto}) × ${t.grupos}</span><b>−${euro(t.desconto)}</b></div>` : '') +
+    `<div class="l" style="margin-top:4px;border-top:1px solid #f0d090;padding-top:4px"><span><b>Total da encomenda</b></span><span class="tot">${euro(t.total)}</span></div>`;
+}
+function limparCarrinho(perguntar = true) {
+  if (perguntar && carrinho.length && !confirm('Esvaziar o carrinho todo?')) return;
+  carrinho = []; guardarCarrinho(); desenharCarrinho();
+}
+function textoCarrinho() {
+  const t = totalCarrinho(); const L = ['Olá! 😊 Aqui fica a proposta da tua encomenda:', ''];
+  carrinho.forEach((it, i) => {
+    if (ehProduto(it)) { L.push(`${i + 1}) 🖼️ ${tituloItem(it)} — com base Nelson 3D e vela LED`); L.push(`    ✅ Inclui: ${(it.inclui || []).join('; ')}`); }
+    else { L.push(`${i + 1}) 🔑 ${it.modeloNome} — ${tituloItem(it)}${it.fonte ? ` (letra ${it.fonte})` : ''}`);
+    L.push(`    🎨 ${coresTexto(it.cores)}`); }
+    L.push(`    📦 ${unidadesItem(it)} × ${euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length)} = ${euro(valorItem(it))}`);
+  });
+  L.push('');
+  if (t.desconto) L.push(`🎁 Desconto (${t.descontoTexto}): −${euro(t.desconto)}`);
+  L.push(`💶 Total: ${euro(t.total)} (${t.unidades} ${palavraUn(t.unidades)})`);
+  L.push('', 'Feito por encomenda em Aljustrel, impresso em 3D em PLA.', 'Nelson Varela');
+  return L.join('\n');
+}
+async function copiarCarrinho() { if (!carrinho.length) { toast('O carrinho está vazio.'); return ''; } const t = textoCarrinho(); const ok = await copiar(t); toast(ok ? '📋 Texto do carrinho copiado (com o total)' : 'Não consegui copiar.'); if (!ok) prompt('Copia este texto:', t); return t; }
+async function partilharCarrinho() {
+  if (!carrinho.length) { toast('O carrinho está vazio.'); return 'vazio'; }
+  const t = textoCarrinho();
+  if (navigator.share) {
+    try {
+      const doc = pdfCarrinho({ cliente: $('ckCliente').value.trim(), notas: $('ckNotas').value });
+      const file = new File([doc.output('blob')], `Proposta_encomenda_${nomeFicheiro($('ckCliente').value) || 'cliente'}.pdf`, { type: 'application/pdf' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ title: soPortaChaves() ? 'Proposta de porta-chaves' : 'Proposta de encomenda', text: t, files: [file] }); return 'ficheiro'; }
+      await navigator.share({ title: soPortaChaves() ? 'Proposta de porta-chaves' : 'Proposta de encomenda', text: t }); return 'texto';
+    } catch (e) { if (e.name === 'AbortError') return 'cancelado'; console.warn('share', e); }
+  }
+  await copiarCarrinho(); return 'copiado';
+}
+
+function pdfCarrinho({ cliente = '', notas = '' } = {}) {
+  const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'mm', format: 'a4' }); const t = totalCarrinho();
+  const cab = () => { doc.setFillColor(20, 33, 61); doc.rect(0, 0, 210, 28, 'F'); doc.setTextColor(255, 255, 255); doc.setFontSize(20); doc.setFont(undefined, 'normal'); doc.text(soPortaChaves() ? 'Proposta de encomenda · porta-chaves' : 'Proposta de encomenda', 14, 13);
+    doc.setFontSize(11); doc.text('Nelson Varela · Impressão 3D · Aljustrel', 14, 21); doc.setTextColor(20, 20, 20); };
+  const rodape = () => { doc.setFontSize(9); doc.setTextColor(110); doc.setFont(undefined, 'normal'); doc.text(`Impresso em PLA. Imagens ilustrativas: as cores reais podem variar ligeiramente. ${new Date().toLocaleDateString('pt-PT')}`, 14, 288); doc.setTextColor(20, 20, 20); };
+  cab(); let y = 38;
+  const espaco = (h) => { if (y + h > 280) { rodape(); doc.addPage(); cab(); y = 38; } };
+  doc.setFontSize(12);
+  if (cliente) { doc.setFont(undefined, 'bold'); doc.text('Cliente:', 14, y); doc.setFont(undefined, 'normal'); doc.text(cliente, 36, y); }
+  doc.text(`Data: ${new Date().toLocaleDateString('pt-PT')}`, 196, y, { align: 'right' }); y += 8;
+  doc.setFontSize(10); doc.setFont(undefined, 'bold'); doc.setTextColor(80);
+  doc.text(soPortaChaves() ? 'Porta-chaves' : 'Artigo', 66, y); doc.text('Qtd.', 148, y, { align: 'right' }); doc.text('Preço unit.', 174, y, { align: 'right' }); doc.text('Valor', 196, y, { align: 'right' });
+  doc.setTextColor(20, 20, 20); doc.setDrawColor(200); doc.line(14, y + 2, 196, y + 2); y += 6;
+  carrinho.forEach((it, i) => {
+    espaco(40);
+    try { doc.addImage(it.thumb, 'JPEG', 14, y, 48, 30); } catch (e) { }
+    let yy = y + 5; doc.setFontSize(12); doc.setFont(undefined, 'bold');
+    const tit = doc.splitTextToSize(`${i + 1}. ${tituloItem(it)}`, 76); doc.text(tit[0], 66, yy); yy += 5.5;
+    doc.setFontSize(9.5); doc.setFont(undefined, 'normal');
+    for (const ln of doc.splitTextToSize(it.modeloNome + (it.fonte ? ` · letra ${it.fonte}` : ''), 76).slice(0, 2)) { doc.text(ln, 66, yy); yy += 4.4; } yy += 0.4;
+    if (ehProduto(it)) for (const ln of (it.incluiCurto || it.inclui || []).slice(0, 3)) { doc.text(doc.splitTextToSize('• ' + ln, 76)[0], 66, yy); yy += 4.4; }
+    for (const c of it.cores.slice(0, 3)) { const hx = parseInt(String(c.cor).replace('#', ''), 16); doc.setFillColor((hx >> 16) & 255, (hx >> 8) & 255, hx & 255); doc.setDrawColor(120); doc.roundedRect(66, yy - 3.2, 4, 3.6, 0.6, 0.6, 'FD');
+      doc.text(doc.splitTextToSize(`${c.nome}${c.partes.length ? ' (' + c.partes.join(', ') + ')' : ''}`, 70)[0], 72, yy); yy += 4.4; }
+    if (it.medidas) { doc.setTextColor(110); doc.text(`${it.medidas[0]} × ${it.medidas[1]} × ${it.medidas[2]} mm`, 66, yy); doc.setTextColor(20, 20, 20); }
+    doc.setFontSize(11); const un = it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length;
+    doc.text(String(unidadesItem(it)), 148, y + 5, { align: 'right' }); doc.text(euro(un), 174, y + 5, { align: 'right' });
+    doc.setFont(undefined, 'bold'); doc.text(euro(valorItem(it)), 196, y + 5, { align: 'right' }); doc.setFont(undefined, 'normal');
+    y = Math.max(y + 33, yy + 3); doc.setDrawColor(230); doc.line(14, y - 1.5, 196, y - 1.5); y += 1.5;
+  });
+  espaco(34); y += 4; const topo = y; const alt = t.desconto ? 30 : 23;
+  doc.setFillColor(255, 248, 234); doc.setDrawColor(252, 163, 17); doc.setLineWidth(0.6); doc.roundedRect(100, topo - 6, 98, alt, 3, 3, 'FD'); doc.setLineWidth(0.2);
+  doc.setFontSize(11); doc.text(`Subtotal (${t.unidades} un.)`, 104, y); doc.text(euro(t.subtotal), 194, y, { align: 'right' }); y += 6.5;
+  if (t.desconto) { doc.setTextColor(10, 125, 50); const dt = `Desconto: ${t.descontoTexto} (× ${t.grupos})`; let fs = 11; while (fs > 7 && doc.getTextWidth(dt) > 64) doc.setFontSize(--fs); doc.text(dt, 104, y); doc.setFontSize(11); doc.text('- ' + euro(t.desconto), 194, y, { align: 'right' }); doc.setTextColor(20, 20, 20); y += 6.5; }
+  doc.setFontSize(16); doc.setFont(undefined, 'bold'); doc.text('TOTAL', 104, y + 3); doc.setTextColor(192, 38, 45); doc.text(euro(t.total), 194, y + 3, { align: 'right' }); doc.setTextColor(20, 20, 20);
+  y = topo + alt + 4; doc.setFont(undefined, 'normal'); doc.setFontSize(11);
+  if (notas) { const tx = doc.splitTextToSize('Notas: ' + notas, 182); espaco(tx.length * 5 + 2); doc.text(tx, 14, y); y += tx.length * 5; }
+  rodape();
+  return doc;
+}
+
+async function construirItem(it) {
+  const m = st.modelos.find(x => x.id === it.modeloId); if (!m) throw new Error('Modelo em falta: ' + it.modeloNome);
+  const font = m.semFonte ? null : await carregarFonte(it.fonte);
+  if (m.entrada === 'imagem' && !it.imagem) throw new Error('Falta a imagem do logótipo');
+  const lista = m.semTexto ? [''] : it.nomes;
+  const rs = lista.map(t => runModel({ W, font, imagem: it.imagem }, m, t, it.params));
+  const nomesC = Object.fromEntries(it.slots.map((id, i) => [i + 1, fil(id).nome]));
+  return { m, rs, nomesC };
+}
+function b64(u8) { let s = ''; const C = 0x8000; for (let i = 0; i < u8.length; i += C) s += String.fromCharCode.apply(null, u8.subarray(i, i + C)); return btoa(s); }
+const carimbo = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; };
+
+async function ficheirosEncomenda({ cliente, telefone = '', notas = '', stl = false }) {
+  const fich = []; const linhasResumo = []; const t = totalCarrinho();
+  for (let i = 0; i < carrinho.length; i++) {
+    const it = carrinho[i]; ckEstado(`A gerar ${i + 1}/${carrinho.length}: ${tituloItem(it)}…`);
+    await new Promise(r => setTimeout(r, 0));
+    if (ehProduto(it)) { // 1.2.6: artigo de preço fixo — junta os ficheiros do artigo (STL da base) e as instruções
+      const m = st.modelos.find(x => x.id === it.modeloId); const P = m?.produto; const nn = String(i + 1).padStart(2, '0');
+      const nomesF = [];
+      for (const f of (P?.ficheiros || [])) { const r = await fetch(f.origem); if (!r.ok) throw new Error('Falta o ficheiro ' + f.origem); const nome = `${nn}_${f.nome}`; fich.push({ nome, dados: new Uint8Array(await r.arrayBuffer()) }); nomesF.push(nome); }
+      linhasResumo.push(`${i + 1}. ${tituloItem(it)} — ${it.modeloNome}`, `   Quantidade: ${unidadesItem(it)} × ${euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length)} = ${euro(valorItem(it))} (preço fixo)`,
+        ...(P?.resumo || []).map(l => '   ' + l), `   Ficheiro(s): ${nomesF.join(', ') || '—'}`, `   Fazer: ${unidadesItem(it)} un. (litofano + base + vela)  [ ] foto recebida   [ ] impresso   [ ] entregue`, '');
+      continue;
+    }
+    const { m, rs, nomesC } = await construirItem(it);
+    const itens3 = rs.map(r => ({ nome: `${r.texto || 'Logotipo'} - ${m.nome}`, partes: partesParaExportar({ partes: r.partesDef || m.partes }, r, it.partSlots, nomesC), limpeza: limpezaDe(r, m, it.partSlots, nomesC)?.partes }));
+    const base = `${String(i + 1).padStart(2, '0')}_${nomeFicheiro(it.nomes.join('_') || 'logotipo')}_${m.id}`;
+    fich.push({ nome: `${base}.3mf`, dados: await build3MF(window.JSZip, itens3, { titulo: `${cliente} - ${it.nomes.join(', ') || 'Logotipo'}` }) });
+    if (stl) rs.forEach(r => { for (const p of partesParaExportar({ partes: r.partesDef || m.partes }, r, it.partSlots, nomesC)) fich.push({ nome: `STL/${base}_${nomeFicheiro(r.texto || 'logo')}_${nomeFicheiro(p.nome)}.stl`, dados: buildSTL([p.manifold]) }); });
+    linhasResumo.push(`${i + 1}. ${tituloItem(it)} — ${it.modeloNome}${it.fonte ? ` — letra ${it.fonte}` : ''}`,
+      `   Cores: ${coresTexto(it.cores)}`, `   Quantidade: ${unidadesItem(it)} × ${euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length)} = ${euro(valorItem(it))}`,
+      `   Medidas: ${it.medidas ? it.medidas.join(' × ') + ' mm' : '—'}   Ficheiro: ${base}.3mf`, `   Imprimir: ${unidadesItem(it)} un.  [ ] impresso   [ ] entregue`, '');
+  }
+  ckEstado('A gerar o PDF…');
+  const doc = pdfCarrinho({ cliente, notas }); const nomePdf = `Proposta_${nomeFicheiro(cliente) || 'cliente'}.pdf`;
+  fich.push({ nome: nomePdf, dados: new Uint8Array(doc.output('arraybuffer')) });
+  const R = [(soPortaChaves() ? 'ENCOMENDA DE PORTA-CHAVES' : 'ENCOMENDA') + ' — PortaChaves3D v' + st.versao.versao, '='.repeat(50), `Data: ${new Date().toLocaleString('pt-PT')}`, `Cliente: ${cliente}`];
+  if (telefone) R.push(`Telemóvel: ${telefone}`);
+  if (notas) R.push(`Notas: ${notas}`);
+  R.push('', ...linhasResumo, `Subtotal: ${euro(t.subtotal)} (${t.unidades} un.)`);
+  if (t.desconto) R.push(`Desconto (${t.descontoTexto} × ${t.grupos}): −${euro(t.desconto)}`);
+  R.push(`TOTAL: ${euro(t.total)}`, '', 'Pagamento: [ ] por confirmar   [ ] confirmado (só depois entra em produção)', '',
+    'Os 3MF só têm geometria (sem perfis): abre no OrcaSlicer e escolhe a impressora, o filamento e o processo.');
+  if (!soPortaChaves()) R.push('O desconto «leva ' + (st.precos?.cfg?.desconto?.grupo ?? 3) + '» só conta os porta-chaves (o litofano tem preço fixo).');
+  fich.push({ nome: 'resumo.txt', texto: R.join('\n') + '\n' });
+  return { fich, doc, nomePdf, pasta: `${carimbo()}_${nomeFicheiro(cliente) || 'cliente'}`, total: t.total };
+}
+function ckEstado(t, cls = '') { const e = $('ckEstado'); if (e) { e.textContent = t; e.className = 'desc ' + cls; } }
+
+async function checkout({ cliente, telefone = '', notas = '', stl = false, destino = 'mac', baixarPDF = false } = {}) {
+  cliente = String(cliente || '').trim();
+  if (!carrinho.length) throw new Error('O carrinho está vazio.');
+  if (!cliente) throw new Error('Escreve o nome do cliente.');
+  const enc = await ficheirosEncomenda({ cliente, telefone, notas, stl });
+  if (baixarPDF) enc.doc.save(enc.nomePdf);
+  if (destino === 'zip') {
+    const zip = new window.JSZip(); const dir = zip.folder(enc.pasta);
+    for (const f of enc.fich) dir.file(f.nome, f.texto != null ? f.texto : f.dados);
+    baixar(`Encomenda_${enc.pasta}.zip`, await zip.generateAsync({ type: 'blob' }));
+    ckEstado(`✔ ZIP descarregado (${enc.fich.length} ficheiros). Total ${euro(enc.total)}.`, 'ok');
+    return { ok: true, zip: true, ficheiros: enc.fich.map(f => f.nome), total: enc.total };
+  }
+  ckEstado('A gravar no Mac…');
+  const corpo = JSON.stringify({ pasta: enc.pasta, ficheiros: enc.fich.map(f => f.texto != null ? { nome: f.nome, texto: f.texto } : { nome: f.nome, base64: b64(f.dados) }) });
+  let r;
+  try { r = await (await fetch('api/encomenda', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: corpo })).json(); }
+  catch (e) { r = { ok: false, erro: e.message }; }
+  if (!r.ok) { ckEstado(`Não consegui gravar no Mac (${r.erro}). Usa «Descarregar ZIP», ou fecha e volta a abrir o PortaChaves3D (servidor antigo).`, 'mau'); return r; }
+  ultimaEncomenda = r.pasta;
+  ckEstado(`✔ Encomenda gravada em ${r.pasta.replace(/^\/Users\/[^/]+/, '~')} (${r.ficheiros.length} ficheiros). Total ${euro(enc.total)}.`, 'ok');
+  $('ckAbrir').hidden = false; $('ckEsvaziar').hidden = false;
+  return { ...r, total: enc.total };
+}
+function abrirCheckout() {
+  if (!carrinho.length) { toast('O carrinho está vazio: adiciona primeiro os artigos.'); return; }
+  const t = totalCarrinho();
+  $('ckResumo').innerHTML = `${carrinho.length} ${carrinho.length === 1 ? 'linha' : 'linhas'} · ${t.unidades} ${palavraUn(t.unidades)} · <b>Total ${euro(t.total)}</b>`;
+  if (!$('ckCliente').value && $('pdfCliente').value) $('ckCliente').value = $('pdfCliente').value;
+  ckEstado(''); $('ckAbrir').hidden = true; $('ckEsvaziar').hidden = true; $('dlgCheckout').showModal();
+}
+function ligarCarrinho() {
+  desenharCarrinho();
+  $('bAddCarrinho').onclick = () => adicionarAoCarrinho().catch(e => toast('Erro: ' + e.message));
+  $('bLimparCar').onclick = () => limparCarrinho(true);
+  $('bCheckout').onclick = abrirCheckout;
+  $('bCopiarCar').onclick = () => copiarCarrinho();
+  $('bPartilharCar').onclick = () => partilharCarrinho();
+  const correr = (destino) => async () => {
+    const bs = ['ckGravar', 'ckZip'].map($); bs.forEach(b => b.disabled = true);
+    try { await checkout({ cliente: $('ckCliente').value, telefone: $('ckTelefone').value.trim(), notas: $('ckNotas').value.trim(), stl: $('ckSTL').checked, destino, baixarPDF: $('ckPDFbaixar').checked }); }
+    catch (e) { console.error(e); ckEstado('Erro: ' + e.message, 'mau'); }
+    finally { bs.forEach(b => b.disabled = false); }
+  };
+  $('ckGravar').onclick = correr('mac'); $('ckZip').onclick = correr('zip');
+  $('ckAbrir').onclick = () => ultimaEncomenda && fetch('api/abrir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pasta: ultimaEncomenda }) });
+  $('ckEsvaziar').onclick = () => { limparCarrinho(false); $('ckCliente').value = ''; $('ckTelefone').value = ''; $('ckNotas').value = ''; $('dlgCheckout').close(); toast('Carrinho esvaziado. Pronto para o próximo cliente.'); };
+  $('ckFechar').onclick = () => $('dlgCheckout').close();
+}
+
+// ---------- 1.3.0: pedido online (versão cliente) e link de 1 clique ----------
+function pedidoAtual(extra = {}) {
+  const m = st.modelo;
+  return { v: 1, m: m.id, t: m.semTexto ? '' : $('texto').value, f: m.semFonte ? null : st.fonte, n: nCores(), s: st.slots.slice(0, nCores()), p: st.params, ps: st.partSlots, q: Math.max(1, parseInt($('qtd').value) || 1), ...extra };
+}
+function linkPedido(extra) { return ((st.loja && st.loja.linkPC) || 'http://127.0.0.1:8765/') + '?pedido=' + b64urlEnc(JSON.stringify(pedidoAtual(extra))); }
+function resumoPedido() {
+  const m = st.modelo, c = coresUsadas(), o = orcamento(), s = st.res?.size;
+  return {
+    'Modelo': m.nome, 'Nome(s) no porta-chaves': m.semTexto ? '—' : (nomes().join(' | ') || '—'), 'Tipo de letra': m.semFonte ? '—' : st.fonte,
+    'Cores': c.lista.map(x => `${nomeCurto(x.f.nome)} (${[...new Set(x.partes.map(t => t.replace(/\s*\(.*?\)/g, '').toLowerCase()))].join(', ')})`).join(' + '),
+    'Medidas aprox.': s ? `${s[0].toFixed(0)} × ${s[1].toFixed(0)} × ${s[2].toFixed(0)} mm` : '—',
+    'Preço indicativo': o && !o.aCombinar ? `${euro(o.total)} (${o.unidades} un.)` : 'a combinar',
+  };
+}
+function encEstado(t, cls = '') { const e = $('encEstado'); e.textContent = t; e.className = 'desc ' + cls; }
+function abrirEncomendar() {
+  if (!st.res || (!st.modelo.semTexto && !nomes().length)) { toast('Escreve primeiro o nome no porta-chaves.'); return; }
+  $('encQtd').value = $('qtd').value || '1';
+  $('encResumo').innerHTML = Object.entries(resumoPedido()).map(([k, v]) => `<div><b>${esc(k)}:</b> ${esc(v)}</div>`).join('');
+  $('encForm').hidden = false; $('encFeito').hidden = true; $('encCopiar').hidden = true; encEstado(''); $('dlgEncomendar').showModal();
+}
+async function enviarPedido(ev) {
+  ev?.preventDefault();
+  const nome = $('encNome').value.trim(), contacto = $('encContacto').value.trim(), obs = $('encObs').value.trim(), qtd = Math.max(1, parseInt($('encQtd').value) || 1);
+  if (!nome || !contacto) { encEstado('Preenche o teu nome e o contacto, por favor.', 'mau'); return; }
+  if ($('encMel').value) return; // armadilha para robôs
+  $('qtd').value = String(qtd); atualizarPreco();
+  const r = resumoPedido(), link = linkPedido({ c: nome });
+  const dados = { _subject: `Novo pedido Nelson 3D — ${nome} (${st.modelo.nome})`, _template: 'table', _captcha: 'false',
+    'Cliente': nome, 'Contacto (telemóvel/WhatsApp)': contacto, ...r, 'Quantidade': String(qtd), 'Observações': obs || '—',
+    'Abrir no PC (1 clique)': link, 'Enviado em': new Date().toLocaleString('pt-PT') };
+  const b = $('encEnviar'); b.disabled = true; encEstado('A enviar o pedido…');
+  try {
+    if (!navigator.onLine) throw new Error('sem internet');
+    const url = (st.loja && st.loja.formulario) || 'https://formsubmit.co/ajax/nelson3d.aljustrel@gmail.com';
+    const resp = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(dados) });
+    const j = await resp.json().catch(() => ({}));
+    if (!resp.ok || !(j.success === true || j.success === 'true')) throw new Error(j.message || ('erro ' + resp.status));
+    $('encForm').hidden = true; $('encFeito').hidden = false;
+    $('encFeitoTexto').textContent = `Obrigado, ${nome.split(' ')[0]}! Recebemos o teu pedido e vamos entrar em contacto contigo em breve através do ${contacto} para confirmar a encomenda e combinar o pagamento.`;
+  } catch (e) {
+    console.error(e);
+    encEstado('Não foi possível enviar o pedido agora (verifica a ligação à internet e tenta de novo). Se continuar a falhar, copia o resumo e envia-nos por mensagem na página de Facebook da Nelson 3D.', 'mau');
+    $('encCopiar').hidden = false;
+  } finally { b.disabled = false; }
+}
+function textoPedidoCliente() {
+  const r = resumoPedido(); return ['Pedido Nelson 3D', `Nome: ${$('encNome').value.trim()}`, `Contacto: ${$('encContacto').value.trim()}`, ...Object.entries(r).map(([k, v]) => `${k}: ${v}`), `Quantidade: ${$('encQtd').value}`, $('encObs').value.trim() ? `Observações: ${$('encObs').value.trim()}` : ''].filter(Boolean).join('\n');
+}
+function ligarCliente() {
+  document.title = (st.loja && st.loja.titulo) || 'Nelson 3D — Porta-chaves personalizados';
+  $('bEncomendar').onclick = abrirEncomendar; $('encForm').onsubmit = enviarPedido;
+  $('encFechar').onclick = () => $('dlgEncomendar').close(); $('encFechar2').onclick = () => $('dlgEncomendar').close();
+  $('encCopiar').onclick = async () => toast(await copiar(textoPedidoCliente()) ? '📋 Resumo copiado — cola-o na mensagem' : 'Não consegui copiar. Seleciona e copia à mão.');
+  $('qtd').addEventListener('input', atualizarPreco);
+}
+
+// API para testes automáticos
+window.PC3D = { st, CLIENTE, pedidoAtual, linkPedido, b64urlEnc, b64urlDec, resumoPedido, exportarPDFProduto, mostrarProduto, get W() { return W; }, setPose: (a) => { st.pose = a; animar(); }, setParam: (k, v) => { st.params[k] = v; }, gerar, escolherModelo, renderPNG, exportar3MF, exportarPDF, recolorir, orcamento, textoProposta, copiarProposta, partilharProposta, atualizarPreco, gravarPrecos: () => gravarPrecos(st.precos.cfg), lerTabelaPrecos, desenharTabelaPrecos, desenharCores, setSlots: (a) => { st.slots = a; desenharCores(); recolorir(); }, setTexto: (t) => { $('texto').value = t; }, setFonte: (f) => { st.fonte = f; $('fonte').value = f; }, setNCores: (n) => { $('nCores').value = String(n); corPorOmissao(); }, setPartSlot: (p, s) => { st.partSlots[p] = s; recolorir(); }, adicionarAoCarrinho, get carrinho() { return carrinho; }, totalCarrinho, textoCarrinho, pdfCarrinho, checkout, limparCarrinho, desenharCarrinho, pronto: false };
+init().then(() => { window.PC3D.pronto = true; }).catch(e => { console.error(e); setEstado('Erro ao iniciar: ' + e.message, 'mau'); });

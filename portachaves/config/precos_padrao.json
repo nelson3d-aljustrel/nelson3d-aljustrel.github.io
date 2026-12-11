@@ -1,0 +1,96 @@
+{
+  "_ajuda": "Preços de origem (os da folha A4 da feira). Os teus preços editados na app ficam em precos.json, que as atualizações não apagam.",
+  "versao": 1,
+  "modelos": {
+    "giratorio": {
+      "nome": "Articulado giratório",
+      "umaCor": 6,
+      "duasCores": 7,
+      "manual": false
+    },
+    "articulado": {
+      "nome": "Articulado em coluna",
+      "umaCor": 6,
+      "duasCores": 7,
+      "manual": false
+    },
+    "elos": {
+      "nome": "Articulado de elos",
+      "umaCor": 6,
+      "duasCores": 7,
+      "manual": false
+    },
+    "flexivel": {
+      "nome": "Articulado flexível",
+      "umaCor": 5,
+      "duasCores": 6,
+      "manual": false
+    },
+    "contorno": {
+      "nome": "Nome com contorno",
+      "umaCor": 4,
+      "duasCores": 5,
+      "manual": false
+    },
+    "logo": {
+      "nome": "Logótipo",
+      "umaCor": 0,
+      "duasCores": 0,
+      "manual": true
+    },
+    "litofano": {
+      "nome": "Litofano curvo com base e vela LED",
+      "umaCor": 10,
+      "duasCores": 10,
+      "manual": false
+    },
+    "arvore": {
+      "nome": "Árvore de Natal com nomes",
+      "umaCor": 8,
+      "duasCores": 9,
+      "manual": false
+    },
+    "bola": {
+      "nome": "Bola de Natal com nome",
+      "umaCor": 5,
+      "duasCores": 6,
+      "manual": false
+    },
+    "bola_faixa": {
+      "nome": "Bola de Natal com faixa e nome",
+      "umaCor": 6,
+      "duasCores": 7,
+      "manual": false
+    },
+    "camisola": {
+      "nome": "Camisola de Natal com nome",
+      "umaCor": 6,
+      "duasCores": 7,
+      "manual": false
+    },
+    "bola_giratoria": {
+      "nome": "Bola de Natal giratória",
+      "umaCor": 9,
+      "duasCores": 10,
+      "manual": false
+    },
+    "gorro": {
+      "nome": "Nome com gorro de Pai Natal",
+      "umaCor": 4,
+      "duasCores": 5,
+      "manual": false
+    }
+  },
+  "extraCores34": 1,
+  "extraCores58": 2,
+  "letras": {
+    "limite": 6,
+    "valor": 1,
+    "modo": "fixo"
+  },
+  "desconto": {
+    "ativo": true,
+    "grupo": 3,
+    "valor": 2
+  }
+}

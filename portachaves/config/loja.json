@@ -1,0 +1,6 @@
+{
+  "_ajuda": "Configuração da versão online. «formulario» = endereço do FormSubmit (pode trocar-se o email pelo código aleatório que o FormSubmit dá depois da ativação). «linkPC» = endereço da app no PC do Nelson.",
+  "titulo": "Nelson 3D — Porta-chaves personalizados",
+  "formulario": "https://formsubmit.co/ajax/nelson3d.aljustrel@gmail.com",
+  "linkPC": "http://127.0.0.1:8765/"
+}
