@@ -4,11 +4,11 @@ import { OrbitControls } from '../vendor/OrbitControls.js';
 import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
 import Module from '../vendor/manifold.js';
 import * as opentype from '../vendor/opentype.mjs';
-import { runModel, folgas } from './build.js?v=2.0.0';
-import { build3MF, buildSTL, partesParaExportar } from './export.js?v=2.0.0';
-import { cilindroLimpeza } from './geom.js?v=2.0.0';
-import { vetorizarFicheiro } from './vetorizar.js?v=2.0.0';
-import { carregarPrecos, gravarPrecos, calcular, completar, euro, numero } from './precos.js?v=2.0.0';
+import { runModel, folgas } from './build.js?v=2.1.0';
+import { build3MF, buildSTL, partesParaExportar } from './export.js?v=2.1.0';
+import { cilindroLimpeza } from './geom.js?v=2.1.0';
+import { vetorizarFicheiro } from './vetorizar.js?v=2.1.0';
+import { carregarPrecos, gravarPrecos, calcular, completar, euro, numero } from './precos.js?v=2.1.0';
 
 const $ = (id) => document.getElementById(id);
 const LS = 'pc3d.estado.v1';
@@ -65,6 +65,7 @@ async function init() {
   if (pedidoOK) {
     $('qtd').value = String(Math.max(1, parseInt(PEDIDO.q) || 1)); atualizarPreco();
     bannerPedido(`📩 Pedido${PEDIDO.c ? ' de ' + PEDIDO.c : ''} carregado! Confirma e exporta o 3MF.`, 'ok');
+    barraPedidoSimples(PEDIDO);
     history.replaceState(null, '', location.pathname);
   } else if (PEDIDO2) {
     barraEncomenda(PEDIDO); await carregarItemPedido(0);
@@ -762,12 +763,12 @@ async function checkout({ cliente, telefone = '', notas = '', stl = false, desti
     ckEstado(`✔ ZIP descarregado (${enc.fich.length} ficheiros). Total ${euro(enc.total)}.`, 'ok');
     return { ok: true, zip: true, ficheiros: enc.fich.map(f => f.nome), total: enc.total };
   }
-  ckEstado('A gravar no Mac…');
+  ckEstado('A gravar no PC…');
   const corpo = JSON.stringify({ pasta: enc.pasta, ficheiros: enc.fich.map(f => f.texto != null ? { nome: f.nome, texto: f.texto } : { nome: f.nome, base64: b64(f.dados) }) });
   let r;
   try { r = await (await fetch('api/encomenda', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: corpo })).json(); }
   catch (e) { r = { ok: false, erro: e.message }; }
-  if (!r.ok) { ckEstado(`Não consegui gravar no Mac (${r.erro}). Usa «Descarregar ZIP», ou fecha e volta a abrir o PortaChaves3D (servidor antigo).`, 'mau'); return r; }
+  if (!r.ok) { ckEstado(`Não consegui gravar no PC (${r.erro}). Usa «Descarregar ZIP», ou fecha e volta a abrir o PortaChaves3D (servidor antigo).`, 'mau'); return r; }
   ultimaEncomenda = r.pasta;
   ckEstado(`✔ Encomenda gravada em ${r.pasta.replace(/^\/Users\/[^/]+/, '~')} (${r.ficheiros.length} ficheiros). Total ${euro(enc.total)}.`, 'ok');
   $('ckAbrir').hidden = false; $('ckEsvaziar').hidden = false;
@@ -982,6 +983,8 @@ function barraEncomenda(P) {
   P.itens.forEach((it, i) => { const b = document.createElement('button'); b.className = 'pill'; const nm = String(it.t || '').split('\n').map(x => x.trim()).filter(Boolean).join(', ') || st.modelos.find(m => m.id === it.m)?.nome || it.m;
     b.textContent = `${i + 1}. ${nm} (×${Math.max(1, parseInt(it.q) || 1)})`; b.title = st.modelos.find(m => m.id === it.m)?.nome || it.m; b.onclick = () => carregarItemPedido(i); pills.appendChild(b); });
   d.querySelector('[data-a=x]').onclick = () => { d.remove(); document.body.classList.remove('comBarraEnc'); };
+  const msg = document.createElement('div'); msg.className = 'beMsg'; msg.hidden = true; d.appendChild(msg);
+  botaoPasta(P, d.querySelector('.ba'), msg);
   d.querySelector('[data-a=tudo]').onclick = async (ev) => { const b = ev.target; b.disabled = true;
     try { for (let i = 0; i < P.itens.length; i++) { if (await carregarItemPedido(i)) await adicionarAoCarrinho(); }
       if (P.c || P.cliente) $('ckCliente').value = P.c || P.cliente; toast(`🛒 ${P.itens.length} itens no carrinho — carrega em «✅ Checkout» para gravar os 3MF.`); }
@@ -990,5 +993,169 @@ function barraEncomenda(P) {
 }
 
 // API para testes automáticos
-window.PC3D = { st, CLIENTE, PEDIDO, carregarItemPedido, totaisLoja, textoEncomendaLoja, validarLoja, abrirLoja, pedidoAtual, linkPedido, b64urlEnc, b64urlDec, resumoPedido, exportarPDFProduto, mostrarProduto, get W() { return W; }, setPose: (a) => { st.pose = a; animar(); }, setParam: (k, v) => { st.params[k] = v; }, gerar, escolherModelo, renderPNG, exportar3MF, exportarPDF, recolorir, orcamento, textoProposta, copiarProposta, partilharProposta, atualizarPreco, gravarPrecos: () => gravarPrecos(st.precos.cfg), lerTabelaPrecos, desenharTabelaPrecos, desenharCores, setSlots: (a) => { st.slots = a; desenharCores(); recolorir(); }, setTexto: (t) => { $('texto').value = t; }, setFonte: (f) => { st.fonte = f; $('fonte').value = f; }, setNCores: (n) => { $('nCores').value = String(n); corPorOmissao(); }, setPartSlot: (p, s) => { st.partSlots[p] = s; recolorir(); }, adicionarAoCarrinho, get carrinho() { return carrinho; }, totalCarrinho, textoCarrinho, pdfCarrinho, checkout, limparCarrinho, desenharCarrinho, pronto: false };
+window.PC3D = { st, CLIENTE, criarPastaEncomenda, pdfEncomendaMarca, estadoEncomendaOnline, PEDIDO, carregarItemPedido, totaisLoja, textoEncomendaLoja, validarLoja, abrirLoja, pedidoAtual, linkPedido, b64urlEnc, b64urlDec, resumoPedido, exportarPDFProduto, mostrarProduto, get W() { return W; }, setPose: (a) => { st.pose = a; animar(); }, setParam: (k, v) => { st.params[k] = v; }, gerar, escolherModelo, renderPNG, exportar3MF, exportarPDF, recolorir, orcamento, textoProposta, copiarProposta, partilharProposta, atualizarPreco, gravarPrecos: () => gravarPrecos(st.precos.cfg), lerTabelaPrecos, desenharTabelaPrecos, desenharCores, setSlots: (a) => { st.slots = a; desenharCores(); recolorir(); }, setTexto: (t) => { $('texto').value = t; }, setFonte: (f) => { st.fonte = f; $('fonte').value = f; }, setNCores: (n) => { $('nCores').value = String(n); corPorOmissao(); }, setPartSlot: (p, s) => { st.partSlots[p] = s; recolorir(); }, adicionarAoCarrinho, get carrinho() { return carrinho; }, totalCarrinho, textoCarrinho, pdfCarrinho, checkout, limparCarrinho, desenharCarrinho, pronto: false };
 init().then(() => { window.PC3D.pronto = true; }).catch(e => { console.error(e); setEstado('Erro ao iniciar: ' + e.message, 'mau'); });
+
+// ---------- 2.1.0: 1 clique «Criar pasta da encomenda» (Documentos\Encomendas Nelson 3D\<ID>_<Cliente>) ----------
+const PASTA_ENC = 'Documentos\\Encomendas Nelson 3D';
+function nomePastaSeguro(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._ -]+/g, '').trim().replace(/\s+/g, '_').replace(/_+/g, '_').replace(/^[._-]+|[._-]+$/g, '').slice(0, 60); }
+async function lojaLocal() { if (!st.loja) { try { st.loja = await json('config/loja.json'); } catch (e) { st.loja = {}; } } return st.loja; }
+async function estadoEncomendaOnline(id) {
+  const loja = await lojaLocal();
+  if (!id || !loja.appsScriptUrl) return null;
+  try {
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 8000);
+    const r = await fetch(loja.appsScriptUrl + '?action=status&id=' + encodeURIComponent(id), { redirect: 'follow', signal: ctl.signal });
+    clearTimeout(tm); const j = await r.json(); return j && j.ok ? j : null;
+  } catch (e) { console.warn('Estado da encomenda indisponível:', e.message); return null; }
+}
+const fmtDataHora = (d) => { try { return new Date(d).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return String(d || ''); } };
+function aspetoEstado(est) {
+  const e = String(est && est.estado || '');
+  if (!est) return { txt: 'Estado não confirmado — verifica o pagamento antes de imprimir', fundo: [252, 233, 211], cor: [59, 40, 24] };
+  if (e === 'Aguarda pagamento') return { txt: 'AGUARDA PAGAMENTO — não imprimir ainda', fundo: [255, 236, 179], cor: [122, 77, 0] };
+  if (e === 'Pago · Em impressão') return { txt: 'PAGO — Em impressão', fundo: [30, 142, 78], cor: [255, 255, 255] };
+  if (e === 'Pronto para entrega') return { txt: 'PAGO — Pronto para entrega', fundo: [30, 142, 78], cor: [255, 255, 255] };
+  if (e === 'Enviado') return { txt: 'PAGO — Enviado', fundo: [24, 101, 108], cor: [255, 255, 255] };
+  if (e === 'Entregue') return { txt: 'PAGO — Entregue', fundo: [24, 101, 108], cor: [255, 255, 255] };
+  if (e === 'Cancelada') return { txt: 'CANCELADA', fundo: [192, 38, 45], cor: [255, 255, 255] };
+  return { txt: e, fundo: [252, 233, 211], cor: [59, 40, 24] };
+}
+async function pdfEncomendaMarca({ id, cliente, est, ficheiros }) {
+  const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'mm', format: 'a4' }); const t = totalCarrinho();
+  const TEAL = [24, 101, 108], OURO = [214, 162, 88], CREME = [252, 233, 211], CAST = [59, 40, 24], COBRE = [224, 96, 38];
+  let logo = ''; try { logo = await imagemDataURL('img/logo-nelson3d.png'); } catch (e) { }
+  const cab = () => {
+    doc.setFillColor(...TEAL); doc.rect(0, 0, 210, 32, 'F'); doc.setFillColor(...OURO); doc.rect(0, 32, 210, 1.6, 'F');
+    if (logo) { doc.setFillColor(...CREME); doc.circle(24, 16, 12.5, 'F'); try { doc.addImage(logo, 'PNG', 12, 4, 24, 24); } catch (e) { } }
+    doc.setTextColor(...CREME); doc.setFont('helvetica', 'bold'); doc.setFontSize(21); doc.text('NELSON 3D', 42, 15);
+    doc.setTextColor(...OURO); doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.text('Porta-chaves personalizados · Aljustrel · Portugal', 42, 22);
+    doc.setTextColor(...CREME); doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text(id ? `Encomenda #${id}` : 'Encomenda', 196, 15, { align: 'right' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text('Ficha da encomenda', 196, 22, { align: 'right' });
+    doc.setTextColor(...CAST);
+  };
+  const rodape = () => { doc.setDrawColor(...OURO); doc.setLineWidth(0.5); doc.line(14, 284, 196, 284); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(110, 95, 80);
+    doc.text(`Nelson 3D · Peças impressas em 3D, feitas à medida · Aljustrel · Portugal · gerado em ${new Date().toLocaleString('pt-PT')}`, 105, 289, { align: 'center' }); doc.setTextColor(...CAST); };
+  cab(); let y = 42;
+  const espaco = (h) => { if (y + h > 280) { rodape(); doc.addPage(); cab(); y = 42; } };
+  // estado em destaque
+  const ap = aspetoEstado(est);
+  doc.setFillColor(...ap.fundo); doc.roundedRect(14, y, 182, 12, 3, 3, 'F');
+  doc.setTextColor(...ap.cor); doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text(ap.txt, 105, y + 7.8, { align: 'center' });
+  doc.setTextColor(...CAST); y += 17;
+  if (est && est.atualizado) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(110, 95, 80); doc.text(`Estado consultado no sistema de encomendas · última atualização ${fmtDataHora(est.atualizado)}`, 105, y - 2, { align: 'center' }); doc.setTextColor(...CAST); y += 2; }
+  // dados
+  const linhas = [['Cliente', cliente || '—']];
+  if (est && est.data) linhas.push(['Data da encomenda', fmtDataHora(est.data)]);
+  linhas.push(['Pasta criada em', new Date().toLocaleString('pt-PT')]);
+  if (est && est.entrega) linhas.push(['Entrega', est.entrega + (est.localidade ? ' · ' + est.localidade : '') + (est.portes != null ? ` (${euro(+est.portes)})` : '')]);
+  if (est && est.pagamento) linhas.push(['Pagamento', est.pagamento]);
+  if (est && est.codigoCTT) linhas.push(['Código CTT', est.codigoCTT]);
+  doc.setFillColor(255, 248, 238); doc.setDrawColor(...OURO); doc.setLineWidth(0.4); doc.roundedRect(14, y, 182, linhas.length * 6 + 4, 2.5, 2.5, 'FD'); y += 6.5;
+  for (const [k, v] of linhas) { doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.text(k + ':', 18, y); doc.setFont('helvetica', 'normal'); doc.text(String(v), 58, y); y += 6; }
+  y += 6;
+  // tabela
+  const cabTab = () => { doc.setFillColor(...TEAL); doc.rect(14, y, 182, 7, 'F'); doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5);
+    doc.text('Porta-chaves', 62, y + 4.8); doc.text('Qtd.', 150, y + 4.8, { align: 'right' }); doc.text('Preço unit.', 174, y + 4.8, { align: 'right' }); doc.text('Valor', 194, y + 4.8, { align: 'right' });
+    doc.setTextColor(...CAST); y += 10; };
+  cabTab();
+  carrinho.forEach((it, i) => {
+    if (y + 36 > 280) { rodape(); doc.addPage(); cab(); y = 42; cabTab(); }
+    try { doc.addImage(it.thumb, 'JPEG', 14, y, 44, 27.5); } catch (e) { }
+    let yy = y + 4.5; doc.setFontSize(11.5); doc.setFont('helvetica', 'bold');
+    doc.text(doc.splitTextToSize(`${i + 1}. ${tituloItem(it)}`, 80)[0], 62, yy); yy += 5;
+    doc.setFontSize(9); doc.setFont('helvetica', 'normal');
+    for (const ln of doc.splitTextToSize(it.modeloNome + (it.fonte ? ` · letra ${it.fonte}` : ''), 80).slice(0, 2)) { doc.text(ln, 62, yy); yy += 4; }
+    for (const c of (it.cores || []).slice(0, 4)) { const hx = parseInt(String(c.cor).replace('#', ''), 16) || 0; doc.setFillColor((hx >> 16) & 255, (hx >> 8) & 255, hx & 255); doc.setDrawColor(120); doc.roundedRect(62, yy - 3, 4, 3.4, 0.6, 0.6, 'FD');
+      doc.text(doc.splitTextToSize(`${c.nome}${c.partes && c.partes.length ? ' (' + c.partes.join(', ') + ')' : ''}`, 74)[0], 68, yy); yy += 4; }
+    doc.setTextColor(110, 95, 80); doc.setFontSize(8.5);
+    if (it.medidas) { doc.text(`${it.medidas[0]} × ${it.medidas[1]} × ${it.medidas[2]} mm`, 62, yy); yy += 3.8; }
+    if (ficheiros[i]) { doc.text(`Ficheiro: ${ficheiros[i]}`, 62, yy); yy += 3.8; }
+    doc.setTextColor(...CAST);
+    doc.setFontSize(10.5); const un = it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length;
+    doc.text(String(unidadesItem(it)), 150, y + 4.5, { align: 'right' }); doc.text(euro(un), 174, y + 4.5, { align: 'right' });
+    doc.setFont('helvetica', 'bold'); doc.text(euro(valorItem(it)), 194, y + 4.5, { align: 'right' }); doc.setFont('helvetica', 'normal');
+    y = Math.max(y + 31, yy + 2); doc.setDrawColor(230, 215, 190); doc.line(14, y - 1.5, 196, y - 1.5); y += 2;
+  });
+  espaco(36); y += 3; const topo = y; const portes = est && est.portes != null ? +est.portes : null; const alt = 22 + (t.desconto ? 6.5 : 0) + (portes != null ? 6.5 : 0);
+  doc.setFillColor(255, 248, 238); doc.setDrawColor(...OURO); doc.setLineWidth(0.6); doc.roundedRect(100, topo - 5, 96, alt, 3, 3, 'FD'); doc.setLineWidth(0.2);
+  doc.setFontSize(10.5); doc.text(`Subtotal (${t.unidades} un.)`, 104, y); doc.text(euro(t.subtotal), 192, y, { align: 'right' }); y += 6.5;
+  if (t.desconto) { doc.setTextColor(30, 142, 78); doc.text(`Desconto (${t.descontoTexto}) × ${t.grupos}`, 104, y); doc.text('- ' + euro(t.desconto), 192, y, { align: 'right' }); doc.setTextColor(...CAST); y += 6.5; }
+  if (portes != null) { doc.text('Portes' + (est.entrega ? ' · ' + est.entrega : ''), 104, y, { maxWidth: 62 }); doc.text(euro(portes), 192, y, { align: 'right' }); y += 6.5; }
+  const totalFinal = portes != null && est.total != null ? +est.total : t.total + (portes || 0);
+  doc.setDrawColor(...OURO); doc.line(104, y - 4, 192, y - 4);
+  doc.setFontSize(15); doc.setFont('helvetica', 'bold'); doc.text('TOTAL', 104, y + 2); doc.setTextColor(...COBRE); doc.text(euro(totalFinal), 192, y + 2, { align: 'right' }); doc.setTextColor(...CAST);
+  doc.setFont('helvetica', 'normal');
+  rodape();
+  return { doc, totalFinal };
+}
+async function criarPastaEncomenda(P, msg) {
+  const dizer = (t, cls) => { if (msg) { msg.textContent = t; msg.className = 'beMsg ' + (cls || ''); msg.hidden = false; } };
+  const id = P.id ? String(P.id).toUpperCase() : '';
+  const cliente = String(P.c || P.cliente || '').trim();
+  const ehMulti = P.v === 2 && Array.isArray(P.itens);
+  const antes = carrinho, antesItem = st.itemPedido;
+  try {
+    dizer('⏳ A preparar as peças da encomenda…');
+    carrinho = [];
+    if (ehMulti) {
+      for (let i = 0; i < P.itens.length; i++) { if (await carregarItemPedido(i)) await adicionarAoCarrinho(); }
+    } else {
+      if (!st.res) throw new Error('o porta-chaves deste pedido não está gerado');
+      await adicionarAoCarrinho();
+    }
+    if (!carrinho.length) throw new Error('não consegui preparar nenhuma peça (verifica os preços na tabela)');
+    dizer('⏳ A consultar o estado da encomenda…');
+    const est = await estadoEncomendaOnline(id);
+    dizer('⏳ A gerar os 3MF e o PDF…');
+    const enc = await ficheirosEncomenda({ cliente: cliente || id || 'cliente', stl: false });
+    const fich3 = enc.fich.filter(f => /\.(3mf|stl)$/i.test(f.nome) || f.nome.startsWith('STL/'));
+    const nomes3 = fich3.map(f => f.nome);
+    const { doc, totalFinal } = await pdfEncomendaMarca({ id, cliente, est, ficheiros: carrinho.map((it, i) => nomes3[i] || '') });
+    const cli = nomePastaSeguro(cliente) || 'cliente';
+    const pasta = id ? `${nomePastaSeguro(id)}_${cli}` : `${carimbo()}_${cli}`;
+    const nomePdf = `Encomenda_${id ? nomePastaSeguro(id) + '_' : ''}${cli}.pdf`;
+    const t = totalCarrinho(); const ap = aspetoEstado(est);
+    const R = [`ENCOMENDA ${id ? '#' + id : ''} — Nelson 3D · PortaChaves3D v${st.versao.versao}`.replace('  ', ' '), '='.repeat(56),
+      `Cliente: ${cliente || '—'}`, est && est.data ? `Data da encomenda: ${fmtDataHora(est.data)}` : '', `Pasta criada em: ${new Date().toLocaleString('pt-PT')}`,
+      `Estado: ${est ? est.estado : 'não confirmado (não consegui consultar o sistema de encomendas)'}${est && est.atualizado ? ' (atualizado em ' + fmtDataHora(est.atualizado) + ')' : ''}`,
+      est && est.codigoCTT ? `Código CTT: ${est.codigoCTT}` : '', '',
+      ...carrinho.map((it, i) => `${i + 1}. ${tituloItem(it)} — ${it.modeloNome}${it.fonte ? ' — letra ' + it.fonte : ''}\n   Cores: ${coresTexto(it.cores)}\n   Quantidade: ${unidadesItem(it)} × ${euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length)} = ${euro(valorItem(it))}\n   Medidas: ${it.medidas ? it.medidas.join(' × ') + ' mm' : '—'}\n   Ficheiro: ${nomes3[i] || '—'}\n   Imprimir: ${unidadesItem(it)} un.  [ ] impresso   [ ] entregue\n`),
+      `Subtotal: ${euro(t.subtotal)} (${t.unidades} un.)`];
+    if (t.desconto) R.push(`Desconto (${t.descontoTexto} × ${t.grupos}): −${euro(t.desconto)}`);
+    if (est && est.portes != null) R.push(`Portes (${est.entrega}): ${euro(+est.portes)}`);
+    R.push(`TOTAL: ${euro(totalFinal)}`, '', `Pagamento: ${ap.txt}`, '', 'Os 3MF só têm geometria (sem perfis): abre no OrcaSlicer e escolhe a impressora, o filamento e o processo.');
+    const ficheiros = [...fich3, { nome: nomePdf, dados: new Uint8Array(doc.output('arraybuffer')) }, { nome: 'RESUMO.txt', texto: R.filter(x => x !== '').join('\n').replace(/\n{3,}/g, '\n\n') + '\n' }];
+    dizer('⏳ A gravar a pasta…');
+    const corpo = JSON.stringify({ pasta, atualizar: !!id, ficheiros: ficheiros.map(f => f.texto != null ? { nome: f.nome, texto: f.texto } : { nome: f.nome, base64: b64(f.dados) }) });
+    let r; try { r = await (await fetch('api/encomenda', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: corpo })).json(); } catch (e) { r = { ok: false, erro: e.message }; }
+    if (!r.ok) throw new Error('não consegui gravar (' + (r.erro || '?') + '). Fecha e volta a abrir o PortaChaves3D.');
+    const nomePasta = String(r.pasta).split(/[\\/]/).pop();
+    dizer(`✅ Pasta guardada em ${PASTA_ENC}\\${nomePasta} (${r.ficheiros.length} ficheiros)${r.atualizada ? ' — atualizada' : ''}${est ? ' · ' + ap.txt : ' · estado não confirmado'}`, 'ok');
+    if (msg) { const b = document.createElement('button'); b.className = 'leve'; b.textContent = '📂 Abrir pasta'; b.onclick = () => fetch('api/abrir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pasta: r.pasta }) }); msg.appendChild(document.createTextNode(' ')); msg.appendChild(b); }
+    return { ...r, total: totalFinal, estado: est };
+  } catch (e) {
+    console.error(e); dizer('⚠️ Não consegui criar a pasta: ' + e.message, 'mau'); return { ok: false, erro: e.message };
+  } finally {
+    carrinho = antes; guardarCarrinho(); desenharCarrinho();
+    if (ehMulti && antesItem != null) { try { await carregarItemPedido(antesItem); } catch (e) { } }
+  }
+}
+function botaoPasta(P, barra, msg) {
+  const b = document.createElement('button'); b.className = 'leve btnPasta';
+  b.textContent = `📦 Criar pasta ${P.id ? '#' + P.id : 'da encomenda'} (3MF + PDF)`;
+  b.title = `Grava os 3MF de todas as peças, o PDF da encomenda e o RESUMO.txt em ${PASTA_ENC}`;
+  b.onclick = async () => { b.disabled = true; try { await criarPastaEncomenda(P, msg); } finally { b.disabled = false; } };
+  barra.appendChild(b); return b;
+}
+
+// link antigo de 1 peça: barra com o mesmo botão de 1 clique
+function barraPedidoSimples(P) {
+  document.querySelectorAll('.bannerPedido').forEach(b => b.remove());
+  const d = document.createElement('div'); d.className = 'barraEnc';
+  d.innerHTML = `<img src="img/logo-nelson3d.png" alt=""><div class="be"><div class="bt"></div></div><div class="ba"><button class="leve" data-a="x" title="Fechar">✕</button></div><div class="beMsg" hidden></div>`;
+  d.querySelector('.bt').textContent = `📩 Pedido${P.id ? ' #' + P.id : ''}${P.c ? ' de ' + P.c : ''} carregado! Confirma e exporta o 3MF.`;
+  d.querySelector('[data-a=x]').onclick = () => { d.remove(); document.body.classList.remove('comBarraEnc'); };
+  botaoPasta(P, d.querySelector('.ba'), d.querySelector('.beMsg'));
+  document.body.appendChild(d); document.body.classList.add('comBarraEnc');
+}

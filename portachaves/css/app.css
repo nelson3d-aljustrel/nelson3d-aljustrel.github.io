@@ -133,3 +133,9 @@ dialog.drawer::backdrop{background:#1a1d2e99}
 .barraEnc .pills{display:flex;flex-wrap:wrap;gap:6px}.barraEnc .pill{border:1.5px solid var(--n3-ouro);background:#ffffff14;color:#fff;border-radius:20px;padding:4px 12px;font-weight:700;cursor:pointer;font-size:13px}
 .barraEnc .pill.sel{background:var(--n3-ouro);color:var(--n3-cast)}.barraEnc .ba{display:flex;gap:6px}.barraEnc .ba button{white-space:nowrap}
 @media (max-width:800px){html[data-modo=cliente] header .marcaTxt b{font-size:17px}.btnCarHeader{padding:6px 10px;font-size:13px}html[data-modo=cliente] header .dica{order:5}dialog.drawer{width:100vw}.duas{grid-template-columns:1fr}.ljItem{grid-template-columns:64px 1fr auto}.ljItem img{width:64px;height:42px}}
+
+/* 2.1.0: botão de 1 clique «Criar pasta da encomenda» */
+.barraEnc{flex-wrap:wrap}.barraEnc .btnPasta{background:var(--n3-ouro);color:var(--n3-cast);border-color:var(--n3-ouro-esc);font-weight:800}
+.barraEnc .beMsg{flex-basis:100%;font-size:13px;font-weight:600;background:#ffffff1f;border-radius:8px;padding:6px 10px}.barraEnc .beMsg[hidden]{display:none}
+.barraEnc .beMsg.ok{background:#e9f8ee;color:#0a5d26}.barraEnc .beMsg.mau{background:#fdecec;color:#8a1b20}.barraEnc .beMsg button{margin-left:6px}
+.barraEnc{width:max-content;max-width:96vw}.barraEnc .bt{white-space:nowrap}.barraEnc .be{flex:none}

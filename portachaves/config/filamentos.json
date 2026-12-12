@@ -20,6 +20,12 @@
       "silk": true
     },
     {
+      "id": "silk-verde-escuro",
+      "nome": "Silk Verde Escuro",
+      "cor": "#1F5A3A",
+      "silk": true
+    },
+    {
       "id": "preto",
       "nome": "Preto",
       "cor": "#1E1E1E"
@@ -40,9 +46,29 @@
       "cor": "#5A3A22"
     },
     {
-      "id": "verde-relva",
-      "nome": "Verde Relva",
-      "cor": "#3F9B3A"
+      "id": "skin-sp",
+      "nome": "Skin",
+      "cor": "#E8B998"
+    },
+    {
+      "id": "rosa-pastel",
+      "nome": "Rosa Claro",
+      "cor": "#F4869A"
+    },
+    {
+      "id": "rosa-vivo",
+      "nome": "Rosa Vivo",
+      "cor": "#E5308F"
+    },
+    {
+      "id": "lilas-mate",
+      "nome": "Lilás",
+      "cor": "#B39DDB"
+    },
+    {
+      "id": "roxo",
+      "nome": "Roxo",
+      "cor": "#7B2FBE"
     },
     {
       "id": "azul",
@@ -50,40 +76,19 @@
       "cor": "#1F5FBF"
     },
     {
-      "id": "laranja",
-      "nome": "Laranja",
-      "cor": "#F26B1D"
+      "id": "azul-ciano",
+      "nome": "Azul Ciano",
+      "cor": "#1FC4DC"
     },
     {
-      "id": "rosa-pastel",
-      "nome": "Rosa Pastel",
-      "cor": "#F4869A"
+      "id": "verde-relva",
+      "nome": "Verde Relva",
+      "cor": "#3F9B3A"
     },
     {
       "id": "amarelo",
       "nome": "Amarelo",
       "cor": "#F2C400"
-    },
-    {
-      "id": "skin-sp",
-      "nome": "Skin",
-      "cor": "#E8B998"
-    },
-    {
-      "id": "silk-verde-escuro",
-      "nome": "Silk Verde Escuro",
-      "cor": "#1F5A3A",
-      "silk": true
-    },
-    {
-      "id": "rosa-mate",
-      "nome": "Rosa Mate",
-      "cor": "#F2A7B8"
-    },
-    {
-      "id": "lilas-mate",
-      "nome": "Lilás Mate",
-      "cor": "#B39DDB"
     },
     {
       "id": "girassol-artillery",
