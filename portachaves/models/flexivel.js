@@ -1,7 +1,7 @@
 // Modelo: Nome articulado flexível (ondula para os lados)
 // As letras estão de pé sobre uma barra segmentada por baixo; cada segmento roda num pino vertical
 // em forma de barril (duplo cone) preso na argola do segmento seguinte. Impresso já montado, sem suportes.
-import { fontScaleNome, NOME, argolaEntra, charPolys, csFromPolys, fontScale, roundedRect, ring2D, normalizarMaiusculas, hasGlyph, pontesParaSoltos, afinarParaBico } from '../core/geom.js';
+import { camadaZ, fontScaleNome, NOME, argolaEntra, charPolys, csFromPolys, fontScale, roundedRect, ring2D, normalizarMaiusculas, hasGlyph, pontesParaSoltos, afinarParaBico } from '../core/geom.js';
 
 export default {
   id: 'flexivel',
@@ -24,11 +24,11 @@ export default {
     { id: 'bico', nome: 'Ajustar letras ao bico 0.4 (traços ≥ 1,2 mm, furos ≥ 1 mm)', tipo: 'bool', valor: true },
     { id: 'barraAlt', nome: 'Espessura da barra', unidade: 'mm', min: 4.5, max: 7, passo: 0.1, valor: 5 },
     { id: 'espaco', nome: 'Espaço entre letras', unidade: 'mm', min: 1, max: 4, passo: 0.1, valor: 1.6 },
-    { id: 'folga', nome: 'Folga das dobradiças', unidade: 'mm', min: 0.3, max: 0.6, passo: 0.05, valor: 0.4 },
+    { id: 'folga', nome: 'Folga das dobradiças', unidade: 'mm', min: 0.45, max: 0.7, passo: 0.05, valor: NOME.folga },
     { id: 'angulo', nome: 'Ângulo máximo por junta', unidade: '°', min: 10, max: 30, passo: 1, valor: 20 },
     { id: 'argola', nome: 'Argola à esquerda', tipo: 'bool', valor: true },
-    { id: 'modoCor', nome: 'Cor das letras', tipo: 'escolha', opcoes: [['inteira', 'Letra inteira numa cor'], ['topo', 'Só o topo (letras sobre base escura)']], valor: 'inteira' },
-    { id: 'topoAlt', nome: 'Altura da cor de cima (modo topo)', unidade: 'mm', min: 1, max: 6, passo: 0.2, valor: 3 },
+    { id: 'modoCor', nome: 'Cor das letras', tipo: 'escolha', opcoes: [['inteira', 'Letra inteira numa cor'], ['topo', 'Só o topo (letras sobre base escura)']], valor: 'topo' },
+    { id: 'topoAlt', nome: 'Altura da cor de cima (modo topo)', unidade: 'mm', min: 1, max: 6, passo: 0.02, valor: 2 },
   ],
 
   build(ctx, textoBruto, p) {
@@ -37,7 +37,7 @@ export default {
     if (alterado) avisos.push('Acentos, espaços e símbolos foram removidos.');
     let chars = [...texto].slice(0, 14);
     if (chars.length < 1) throw new Error('Escreve pelo menos 1 letra.');
-    const H = p.altura, T = Math.max(p.espessura, p.barraAlt), Hs = p.barraAlt, clr = p.folga, g = 0.6;
+    const H = p.altura, T = Math.max(p.espessura, p.barraAlt), Hs = p.barraAlt, clr = p.folga, g = 0.7;
     const sc = fontScaleNome(font, chars.join(''), H);
     // dobradiça: pino em barril (duplo cone) e casquilho com abertura em cunha
     const rp = 2.0, bulge = Math.min(0.9, Hs * 0.17), wa = 2.0;
@@ -113,7 +113,7 @@ export default {
     }
     if (ajB.engr || ajB.furos) avisos.push(`Letras ajustadas ao bico 0.4${ajB.engr ? ` (engrossadas ${ajB.engr.toFixed(1)} mm)` : ''}${ajB.furos ? ` (${ajB.furos} furo(s) alargado(s))` : ''}.`);
     return {
-      pieces, avisos, texto: L.map(l => l.ch).join(''),
+      pieces, avisos, texto: L.map(l => l.ch).join(''), zCor: p.modoCor === 'topo' ? camadaZ(T - Math.min(p.topoAlt, T - 1)) : undefined,
       info: { 'Pino (barril)': `Ø${(2 * rp).toFixed(1)}–${(2 * (rp + bulge)).toFixed(1)} mm`, 'Folga das dobradiças': `${clr.toFixed(2)} mm`, 'Ângulo por junta': `±${angulo}°` },
     };
   },

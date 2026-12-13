@@ -3,9 +3,11 @@
 // Impresso já montado, deitado na mesa, sem suportes.
 import { fontScaleNome, NOME, argolaEntra, camadaZ, charPolys, csFromPolys, fontScale, prismX, teardrop, teardropSweptRadius, roundedRect, ring2D, unionAll, normalizarMaiusculas, hasGlyph, pontesParaSoltos, afinarParaBico } from '../core/geom.js';
 
+import { letraChanfrada, argolaArco, JUNTA } from '../core/junta.js';
+
 export default {
   id: 'giratorio',
-  versao: '1.2.9',
+  versao: '3.1.1',
   nome: 'Articulado giratório (estilo Gestor 3D)',
   descricao: 'Cada letra é uma peça inteira e gira no pino da letra anterior. Imprime já montado, sem suportes.',
   maiusculas: true,
@@ -20,16 +22,17 @@ export default {
   ],
   parametros: [
     { id: 'altura', nome: 'Altura do nome (fixa, igual para qualquer nome)', unidade: 'mm', min: 8, max: 22, passo: 0.1, valor: NOME.altura },
-    { id: 'espessura', nome: 'Espessura', unidade: 'mm', min: 8, max: 14, passo: 0.02, valor: 8.52 },
+    { id: 'espessura', nome: 'Espessura', unidade: 'mm', min: 8, max: 14, passo: 0.02, valor: NOME.espessura },
     { id: 'camadas', nome: 'Alinhar alturas às camadas (1.ª 0,2 mm + 0,16 mm)', tipo: 'bool', valor: true },
     { id: 'bico', nome: 'Ajustar letras ao bico 0.4 (traços ≥ 1,2 mm, furos ≥ 1 mm)', tipo: 'bool', valor: true },
-    { id: 'espaco', nome: 'Espaço entre letras', unidade: 'mm', min: 0.3, max: 3, passo: 0.1, valor: 0.6 },
-    { id: 'folga', nome: 'Folga do pino', unidade: 'mm', min: 0.3, max: 0.6, passo: 0.05, valor: 0.4 },
+    { id: 'espaco', nome: 'Espaço entre letras', unidade: 'mm', min: 0.5, max: 3, passo: 0.1, valor: 0.8 },
+    { id: 'folga', nome: 'Folga do pino', unidade: 'mm', min: 0.45, max: 0.7, passo: 0.05, valor: NOME.folga },
     { id: 'eixoAuto', nome: 'Eixo na altura automática (esconde as dobradiças)', tipo: 'bool', valor: true },
     { id: 'eixoAltura', nome: 'Posição do eixo (altura, se não for automática)', unidade: '%', min: 30, max: 70, passo: 1, valor: 50 },
-    { id: 'argola', nome: 'Argola à esquerda', tipo: 'bool', valor: true },
+    { id: 'chanfro', nome: 'Chanfrar as arestas de cima das letras (0,48 mm a 45°)', tipo: 'bool', valor: true },
+    { id: 'argola', nome: 'Argola em arco à esquerda', tipo: 'bool', valor: true },
     { id: 'modoCor', nome: 'Cor das letras', tipo: 'escolha', opcoes: [['inteira', 'Letra inteira numa cor'], ['topo', 'Só o topo (letras sobre base escura)']], valor: 'topo' },
-    { id: 'topoAlt', nome: 'Altura da cor de cima (modo topo)', unidade: 'mm', min: 1, max: 6, passo: 0.02, valor: 2.56 },
+    { id: 'topoAlt', nome: 'Altura da cor de cima (modo topo)', unidade: 'mm', min: 1, max: 6, passo: 0.02, valor: NOME.topo },
     { id: 'desvios', nome: 'Subir/descer letras (mm, separados por vírgula)', tipo: 'texto', valor: '' },
   ],
 
@@ -48,13 +51,13 @@ export default {
     // --- medidas do pino (escalam com a espessura) ---
     const zc = T / 2;
     const rcMax = (zc - 1.0) / 1.1;                 // teto do furo ≥ 1 mm
-    const rhSw = Math.min(teardropSweptRadius(2.5), rcMax - clr);
+    const rhSw = Math.min(3.0, rcMax - clr);          // v3.0: pino maior quando a peça é mais alta (10 mm)
     const rh = rhSw / teardropSweptRadius(1);       // raio da cabeça
     const ro = rh - 0.5;                            // abertura: a cabeça fica presa 0,5 mm
     const rs = (ro - clr) / teardropSweptRadius(1); // raio da haste
     const rc = rhSw + clr;                          // raio da câmara
     const wo = 1.2, hl = 1.6;                       // parede da abertura e comprimento da cabeça
-    const hb = rc + 1.1;                            // meia largura do eixo (Y)
+    const hb = rc + 1.2;                            // meia largura do eixo (Y) — parede 1,2 mm (3 linhas)
     const minSlab = wo + clr + hl + clr + 1.0;
 
     // --- disposição das letras ---
@@ -98,26 +101,26 @@ export default {
     const chamYZ = teardrop(W, rc, 1, yc, zc);
 
     const noYZ = teardrop(W, rcw, -1, yc, zc).intersect(W.CrossSection.square([4 * rcw, T]).translate([yc - 2 * rcw, 0]));
-    const pieces = [];
+    const pieces = []; let argInfo = null;
     // v1.1.1: o eixo já NÃO atravessa a letra toda (isso enchia os buracos e a letra saía em bloco).
     // Cada letra só leva dois «tacos» curtos escondidos nas pontas: à esquerda o casquilho do pino,
     // à direita a raiz do pino. A própria letra liga os dois tacos, por isso os buracos ficam abertos.
     const tacoE = minSlab, tacoD = 1.6;
-    const tocar = (letra, x0, x1) => { const t = prismX(W, noYZ, x0, x1); return letra ? t.intersect(letra).volume() : 0; };
+    let agarreMin = Infinity; const tocar = (letra, x0, x1) => { const t = prismX(W, noYZ, x0, x1); return letra ? t.intersect(letra).volume() : 0; };
     for (let i = 0; i < pcs.length; i++) {
       const c = pcs[i];
-      const letter = c.cs ? c.cs.extrude(T) : null;
-      const bx0 = (i === 0 && p.argola) ? c.x0 - 1.2 : c.x0;
+      const letter = c.cs ? (p.chanfro !== false ? letraChanfrada(W, c.cs, T) : c.cs.extrude(T)) : null;
+      const bx0 = c.x0;
       let body;
       if (!letter) body = prismX(W, noYZ, bx0, c.x1);          // espaço: barra curta
       else {
         const meio = (c.x0 + c.x1) / 2;
         // taco esquerdo (casquilho / argola): cresce para dentro até agarrar bem a letra
-        let xe = Math.max(c.x0 + 1, Math.min(c.x0 + tacoE, meio)); const xeMax = c.x0 + 0.6 * (c.x1 - c.x0); while (xe < xeMax && tocar(letter, c.x0, xe) < 6) xe += 0.5;
-        body = (i > 0 || p.argola) ? prismX(W, noYZ, bx0, xe) : null;
+        let xe = Math.max(c.x0 + 1, Math.min(c.x0 + tacoE, meio)); const xeMax = c.x0 + 0.8 * (c.x1 - c.x0); while (xe < xeMax && tocar(letter, c.x0, xe) < 40) xe += 0.5;   // v3.0: casquilho bem agarrado (≥ 40 mm³ dentro da letra)
+        body = (i > 0) ? prismX(W, noYZ, bx0, xe) : null; if (i > 0) agarreMin = Math.min(agarreMin, tocar(letter, c.x0, xe));
         if (i < pcs.length - 1) {
-          let xd = Math.min(c.x1 - 1, Math.max(c.x1 - tacoD, meio)); const xdMin = c.x1 - 0.6 * (c.x1 - c.x0); while (xd > xdMin && tocar(letter, xd, c.x1) < 3) xd -= 0.5;
-          const td = prismX(W, noYZ, xd, c.x1); body = body ? body.add(td) : td;
+          let xd = Math.min(c.x1 - 1, Math.max(c.x1 - tacoD, meio)); const xdMin = c.x1 - 0.8 * (c.x1 - c.x0); while (xd > xdMin && tocar(letter, xd, c.x1) < 30) xd -= 0.5;   // v3.0: raiz do pino ≥ 30 mm³ dentro da letra
+          const td = prismX(W, noYZ, xd, c.x1); body = body ? body.add(td) : td; agarreMin = Math.min(agarreMin, tocar(letter, xd, c.x1));
         }
         if (!body) body = W.Manifold.cube([1, 1, 1]).subtract(W.Manifold.cube([2, 2, 2]).translate([-0.5, -0.5, -0.5])); // vazio
       }
@@ -133,10 +136,11 @@ export default {
       if (c.cs) eixo = eixo.subtract(c.cs.extrude(T + 0.2).translate([0, 0, -0.1]));
       let argola = null;
       if (i === 0 && p.argola) {
-        const { Re, re } = NOME.argola, ringT = Math.min(T, Zc(3.825));   // argola fixa Ø7,3 / furo Ø3,95 (espessura da referência 3,825 → 3,88 = 23 camadas)
-        const cx = bx0 - Re + argolaEntra();
-        argola = ring2D(W, cx, yc, Re, re).extrude(ringT).subtract(body);
-        if (c.cs) argola = argola.subtract(c.cs.extrude(T + 0.2).translate([0, 0, -0.1]));
+        const zCorA = p.modoCor === 'topo' ? Zc(T - Math.min(p.topoAlt, T - 1)) : Zc(T * 0.695); const zR = Math.min(zCorA, Zc(T - 2.4));
+        let uF = c.x0; if (c.cs) { const k = c.cs.intersect(W.CrossSection.square([1e3, JUNTA.argola.esp]).translate([-500, yc - JUNTA.argola.esp / 2])); if (!k.isEmpty() && k.area() > 0.5) uF = k.bounds().min[0]; }
+        const A = argolaArco(W, uF, yc, zR); argola = A.argola; argInfo = A;
+        if (letras) letras = letras.subtract(A.rebaixo); if (eixo) eixo = eixo.subtract(A.rebaixo);
+        argola = argola.subtract(W.Manifold.union([letras, eixo].filter(Boolean)));
       }
       { // partes soltas (ex.: cedilha) → ponte até ao eixo
         const sol = W.Manifold.union([letras, eixo, argola].filter(Boolean));
@@ -156,10 +160,14 @@ export default {
       'Folga radial do pino': `${clr.toFixed(2)} mm`,
       'Cabeça presa por': `${(rh - ro).toFixed(2)} mm`,
       'Espaço entre letras': `${gap.toFixed(2)} mm`,
+      'Agarre mínimo da junta na letra': isFinite(agarreMin) ? agarreMin.toFixed(0) + ' mm³' : '-',
       'Altura do eixo': `${yc.toFixed(1)} mm (${Math.round(yc / H * 100)} %)`,
+      'Argola em arco': argInfo ? `furo ${argInfo.furo[0].toFixed(1)} × ${argInfo.furo[1].toFixed(1)} mm, secção ${argInfo.seccao[0].toFixed(1)} mm` : '-',
+      'Chanfro do topo': p.chanfro !== false ? '0.48 mm a 45°' : 'não',
     };
     if (gap < 0.35) avisos.push('Espaço entre letras abaixo de 0,35 mm: as letras podem colar.');
     if (ajB.engr || ajB.furos) avisos.push(`Letras ajustadas ao bico 0.4${ajB.engr ? ` (engrossadas ${ajB.engr.toFixed(1)} mm)` : ''}${ajB.furos ? ` (${ajB.furos} furo(s) alargado(s))` : ''}.`);
-    return { pieces, info, avisos, texto: chars.join('') };
+    const zCor = p.modoCor === 'topo' ? Zc(T - Math.min(p.topoAlt, T - 1)) : undefined;
+    return { pieces, info, avisos, texto: chars.join(''), zCor };
   },
 };

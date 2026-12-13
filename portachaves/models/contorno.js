@@ -1,9 +1,9 @@
 // Modelo: Nome com base a contornar as letras (estilo «Chaveiro de Nome» do Gestor 3D)
-import { NOME, textPolys, csFromPolys, fontScale, ring2D, afinarParaBico } from '../core/geom.js';
+import { NOME, textPolys, csFromPolys, fontScale, fontScaleNome, fontScaleBloco, camadaZ, ring2D, afinarParaBico } from '../core/geom.js';
 
 export default {
   id: 'contorno',
-  versao: '1.2.8',
+  versao: '3.1.2',
   nome: 'Nome com base de contorno',
   descricao: 'Base que contorna o tipo de letra, com o nome em relevo por cima. Ideal para 2 cores.',
   maiusculas: false,
@@ -16,11 +16,11 @@ export default {
     { id: 'letrasBase', nome: 'Base das letras (modo 2 tons)', slot: 2 },
   ],
   parametros: [
-    { id: 'altura', nome: 'Altura das letras (fixa, igual para qualquer nome)', unidade: 'mm', min: 8, max: 40, passo: 0.1, valor: NOME.altura },
+    { id: 'altura', nome: 'Altura total das letras (fixa, igual para qualquer nome)', unidade: 'mm', min: 8, max: 40, passo: 0.1, valor: 16 },
     { id: 'bico', nome: 'Ajustar letras ao bico 0.4 (traços ≥ 1,2 mm, furos ≥ 1 mm)', tipo: 'bool', valor: true },
-    { id: 'contorno', nome: 'Largura do contorno', unidade: 'mm', min: 1, max: 6, passo: 0.1, valor: 2.5 },
-    { id: 'base', nome: 'Espessura da base', unidade: 'mm', min: 1.2, max: 5, passo: 0.1, valor: 2.4 },
-    { id: 'relevo', nome: 'Altura do relevo', unidade: 'mm', min: 0.4, max: 4, passo: 0.1, valor: 1.0 },
+    { id: 'contorno', nome: 'Largura do contorno', unidade: 'mm', min: 1, max: 6, passo: 0.1, valor: 2.7 },
+    { id: 'base', nome: 'Espessura da base', unidade: 'mm', min: 1.2, max: 5, passo: 0.02, valor: 2.44 },
+    { id: 'relevo', nome: 'Altura do relevo', unidade: 'mm', min: 0.4, max: 4, passo: 0.02, valor: 0.96 },
     { id: 'espaco', nome: 'Espaço extra entre letras', unidade: 'mm', min: -3, max: 5, passo: 0.1, valor: 0 },
     { id: 'furos', nome: 'Letras furadas (buracos do A, B, O… abertos de um lado ao outro)', tipo: 'bool', valor: true },
     { id: 'argola', nome: 'Argola', tipo: 'escolha', opcoes: [['esq', 'À esquerda'], ['dir', 'À direita'], ['nao', 'Sem argola']], valor: 'esq' },
@@ -33,10 +33,20 @@ export default {
     texto = (texto || '').replace(/\s+/g, ' ').trim();
     if (!texto) throw new Error('Escreve um nome.');
     ctx._furo = null;
-    const sc = fontScale(font, p.altura);
-    let txt = csFromPolys(W, textPolys(font, texto, sc, p.espaco));
+    // v3.0: tamanho fixo e legível. Só maiúsculas → as maiúsculas medem «altura» (13 mm, escala fixa da fonte).
+    // Com minúsculas (ex.: «Maël») → o corpo das minúsculas (altura do «x») mede «alturaMin» (antes o «Maël» saía minúsculo,
+    // porque só a maiúscula M media 12 mm e as minúsculas ficavam com ~6 mm).
+    // v3.1.2: as letras (nome inteiro, com acentos e traços que sobem/descem) medem SEMPRE «altura» mm (16,00) em Y, seja qual for o nome.
+    // A escala ajusta-se até o nome, já engrossado para o bico, ter exatamente essa altura. A argola não depende disto (fixa).
+    const temMin = [...texto].some(ch => ch !== ch.toUpperCase() && ch === ch.toLowerCase());
+    const ALT = p.altura; const ajB = { engr: 0, furos: 0 };
+    const mk = (s) => { let t = csFromPolys(W, textPolys(font, texto, s, p.espaco)); if (!t) return null; ajB.engr = 0; ajB.furos = 0; if (p.bico !== false) { const a = afinarParaBico(W, t); t = a.cs; ajB.engr = a.engr; ajB.furos = a.furos; } return t; };
+    let sc = temMin ? fontScaleBloco(font, 'xzvwnu', ALT * 0.7) : fontScaleNome(font, texto, ALT);
+    let txt = mk(sc);
+    for (let k = 0; txt && k < 8; k++) { const bb = txt.bounds(); const h = bb.max[1] - bb.min[1]; if (!(h > 0) || Math.abs(h - ALT) < 0.002) break; sc *= ALT / h; txt = mk(sc); }
     if (!txt) throw new Error('A fonte não tem estas letras.');
-    const ajB = { engr: 0, furos: 0 }; { let cs = txt; if (cs && p.bico !== false) { const a = afinarParaBico(W, cs); cs = a.cs; ajB.engr = Math.max(ajB.engr, a.engr); ajB.furos += a.furos; } txt = cs; }
+    // alturas alinhadas às camadas (0,2 + 0,16·n): a troca de cor cai mesmo numa fronteira de camada
+    p = { ...p, base: camadaZ(p.base) }; p.relevo = camadaZ(p.base + p.relevo) - p.base;
     if (ajB.engr || ajB.furos) avisos.push(`Letras ajustadas ao bico 0.4${ajB.engr ? ` (engrossadas ${ajB.engr.toFixed(1)} mm)` : ''}${ajB.furos ? ` (${ajB.furos} furo(s) alargado(s))` : ''}.`);
     let base = txt.offset(p.contorno, 'Round', 2, 48).offset(0.8, 'Round').offset(-0.8, 'Round');
     // base sempre cheia por fora; os buracos das letras furam-se no fim (v1.1.1)
@@ -95,7 +105,7 @@ export default {
     }
     return {
       pieces: [{ nome: texto, partes: { base: baseM, letras, letrasBase }, junta: null }],
-      info: { 'Base': `${p.base.toFixed(1)} mm`, 'Relevo': `${p.relevo.toFixed(1)} mm`, 'Contorno': `${p.contorno.toFixed(1)} mm` },
+      info: { 'Altura das letras': (txt.bounds().max[1] - txt.bounds().min[1]).toFixed(2) + ' mm', 'Base': `${p.base.toFixed(1)} mm`, 'Relevo': `${p.relevo.toFixed(1)} mm`, 'Contorno': `${p.contorno.toFixed(1)} mm` },
       avisos, texto,
     };
   },

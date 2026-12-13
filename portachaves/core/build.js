@@ -1,3 +1,4 @@
+import { corUnica } from './geom.js';
 // Executa um modelo e junta as peças por parte (para exportar e mostrar)
 export function defaultsOf(model) { const o = {}; for (const p of model.parametros) o[p.id] = p.valor; return o; }
 
@@ -14,6 +15,8 @@ export function runModel(ctx, model, texto, params) {
   const t0 = Date.now();
   const res = model.build(ctx, texto, p);
   const W = ctx.W;
+  // v3.0: troca de cor única (modelos com «Só o topo»): nada da cor da base acima de res.zCor
+  if (typeof res.zCor === 'number' && p.modoCor === 'topo') for (const pc of res.pieces) corUnica(W, pc.partes, res.zCor, res.topoId || 'letras');
   // centrar em XY e pousar em Z=0
   const all = [];
   for (const pc of res.pieces) for (const k in pc.partes) if (pc.partes[k] && !pc.partes[k].isEmpty()) all.push(pc.partes[k]);

@@ -37,10 +37,22 @@ async function init() {
   { // 1.2.9: giratório, coluna e elos passam a «Só o topo» por omissão (base escura + letras por cima).
     // 1.2.8: altura das letras, espessuras e «altura da cor de cima» passam a ser as da referência do Nelson.
     const g = JSON.parse(localStorage.getItem(LS) || '{}');
-    if (g.fixosVersao !== '1.2.9') {
+    if (g.fixosVersao !== '1.2.9' && g.fixosVersao !== '3.0.0') {
       for (const id of ['giratorio', 'articulado', 'elos', 'flexivel', 'contorno']) { const pm = (g.paramsPorModelo || {})[id]; if (pm) for (const k of ['altura', 'espessura', 'topoAlt']) delete pm[k]; }
       for (const id of ['giratorio', 'articulado', 'elos']) { const pm = (g.paramsPorModelo || {})[id]; if (pm) delete pm.modoCor; }
       g.fixosVersao = '1.2.9'; localStorage.setItem(LS, JSON.stringify(g));
+    }
+    // 3.0.0: letras 13 mm (escala fixa), peça 10 mm, folgas 0,5 mm e troca de cor única — repõe uma vez os valores gravados antigos
+    if (g.fixosVersao !== '3.0.0') {
+      for (const id of ['giratorio', 'articulado', 'elos', 'flexivel', 'contorno']) { const pm = (g.paramsPorModelo || {})[id]; if (pm) for (const k of ['altura', 'alturaMin', 'espessura', 'topoAlt', 'folga', 'espaco', 'modoCor', 'base', 'relevo']) delete pm[k]; }
+      g.fixosVersao = '3.0.0'; localStorage.setItem(LS, JSON.stringify(g));
+    }
+  }
+  { // 3.1.2: contorno — letras sempre com 16 mm de altura e contorno de 2,7 mm: repõe uma vez os valores gravados antigos
+    const g = JSON.parse(localStorage.getItem(LS) || '{}');
+    if (g.fixosVersao !== '3.1.2') {
+      for (const id of ['contorno']) { const pm = (g.paramsPorModelo || {})[id]; if (pm) for (const k of ['altura', 'alturaMin', 'contorno']) delete pm[k]; }
+      g.fixosVersao = '3.1.2'; localStorage.setItem(LS, JSON.stringify(g));
     }
   }
   let salvo = JSON.parse(localStorage.getItem(LS) || '{}');

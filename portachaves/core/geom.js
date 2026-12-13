@@ -134,8 +134,11 @@ export function afinarParaBico(W, cs, minTraco = 1.2, minFuro = 1.0) {
   const r = minTraco / 2, aTot = cs.area();
   const fino = (c) => c.subtract(c.offset(-r, 'Miter', 10).offset(r, 'Miter', 10)).area();
   let out = cs, engr = 0;
+  // v3.0: só os traços finos engrossam (antes a letra INTEIRA engordava 0,1–0,3 mm, o que deformava as letras pequenas)
   if (fino(cs) > aTot * 0.01) {
-    for (const e of [0.1, 0.2, 0.3]) { const c = cs.offset(e, 'Round'); out = c; engr = e; if (fino(c) <= c.area() * 0.01) break; }
+    for (const e of [0.1, 0.2, 0.3]) {
+      const finos = cs.subtract(cs.offset(-r, 'Miter', 10).offset(r, 'Miter', 10));
+      const c = cs.add(finos.offset(e, 'Round').intersect(cs.offset(e, 'Round'))); out = c; engr = e; if (fino(c) <= c.area() * 0.01) break; }
   }
   // furos estreitos: alargar até minFuro
   const outer = out.toPolygons().filter(p => areaPoly(p) > 0);
@@ -211,15 +214,44 @@ export function cilindroLimpeza(W, partes, nomesCores = {}, { diametro = LIMPEZA
 // v1.2.8 — medidas FIXAS dos porta-chaves de nome (tiradas do ficheiro de referência do Nelson, já com a escala dele aplicada).
 // Não dependem do tamanho do nome: o nome cresce em comprimento, a letra e a argola ficam sempre iguais.
 export const NOME = {
-  altura: 12.1,                       // altura das letras (maiúsculas) em mm
-  argola: { Re: 3.65, re: 1.975, folgaFuro: 0.3 },   // argola Ø exterior 7,3 mm, furo Ø 3,95 mm
+  altura: 13,                         // v3.0: altura das letras (maiúsculas) em mm — igual para QUALQUER nome
+  espessura: 10,                      // v3.0: altura da peça na mesa (Z) nos articulados
+  topo: 3,                            // v3.0: mm da cor de cima (troca de cor única a 10 − 3 = 7 mm)
+  folga: 0.5,                         // v3.0: folga das juntas (não colam na K2)
+  // argola SEMPRE igual (nunca escala): Ø exterior 7,3 mm, furo Ø 3,95 mm, 3,88 mm de espessura
+  argola: { Re: 3.65, re: 1.975, folgaFuro: 0.3, esp: 3.88 },
 };
 // quanto a argola entra no corpo (mm): deixa sempre 0,3 mm de parede entre o furo e o corpo
+// v3.0 — troca de cor ÚNICA: tudo o que está acima de zt passa para a parte de cima (topoId) e tudo o que está
+// abaixo fica na cor da base. Assim nenhuma camada acima da troca leva a cor da base (eixos, pinos, elos, argola…).
+export function corUnica(W, partes, zt, topoId = 'letras') {
+  const cima = W.Manifold.cube([1e4, 1e4, 1e3]).translate([-5e3, -5e3, zt]);
+  const sobe = [];
+  for (const k of Object.keys(partes)) { const m = partes[k]; if (!m || k === topoId || m.isEmpty()) continue;
+    const up = m.intersect(cima); if (!up.isEmpty() && up.volume() > 1e-4) { sobe.push(up); partes[k] = m.subtract(cima); if (partes[k].isEmpty()) partes[k] = null; } }
+  if (partes[topoId]) { const t = partes[topoId]; const baixo = t.subtract(cima);
+    if (!baixo.isEmpty() && baixo.volume() > 1e-4) { // parte de cima abaixo da troca → vai para a base das letras
+      partes.letrasBase = partes.letrasBase ? W.Manifold.union([partes.letrasBase, baixo]) : baixo; partes[topoId] = t.intersect(cima); } }
+  if (sobe.length) partes[topoId] = W.Manifold.union([partes[topoId], ...sobe].filter(Boolean));
+  return partes;
+}
 export const argolaEntra = () => NOME.argola.Re - NOME.argola.re - NOME.argola.folgaFuro;
 
 // v1.2.8 — escala para que o nome (todas as letras juntas) tenha EXATAMENTE a altura H, seja qual for o nome:
 // letras redondas (O, S, G…) saem um pouco acima/abaixo da linha, por isso medimos o conjunto e não só o «H».
+// v3.0: escala FIXA por fonte (já não depende do nome): as maiúsculas A–Z (sem J/Q, que descem) cabem em H mm.
+// Assim «VERA» e «HENRIQUE» saem com exatamente as mesmas letras (antes o nome inteiro era esticado para H).
+const _escalaFixa = new WeakMap();
 export function fontScaleNome(font, texto, H) {
+  let k = _escalaFixa.get(font); if (!k) { k = {}; _escalaFixa.set(font, k); }
+  if (k[H]) return k[H];
+  // cada maiúscula (média de A–Z sem J/Q) mede H mm
+  let soma = 0, n = 0;
+  for (const ch of 'ABCDEFGHIKLMNOPRSTUVWXYZ') { const g = font.charToGlyph(ch); if (!g || g.index === 0) continue; const b = g.getBoundingBox(); if (b.y2 > b.y1) { soma += b.y2 - b.y1; n++; } }
+  return (k[H] = n ? H / (soma / n) : fontScale(font, H));
+}
+// escala para que o «bloco» de letras dado tenha altura H (mm)
+export function fontScaleBloco(font, texto, H) {
   const base = fontScale(font, H); const size = font.unitsPerEm * base; let y1 = Infinity, y2 = -Infinity;
   for (const ch of String(texto)) { if (ch === ' ') continue; const g = font.charToGlyph(ch); if (!g || g.index === 0) continue;
     const b = g.getPath(0, 0, size).getBoundingBox(); if (!isFinite(b.y1) || !isFinite(b.y2)) continue; y1 = Math.min(y1, b.y1); y2 = Math.max(y2, b.y2); }
