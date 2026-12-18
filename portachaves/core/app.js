@@ -625,9 +625,10 @@ function guardarCarrinho() {
 const coresTexto = (cores) => cores.map(c => `${c.nome}${c.partes?.length ? ' (' + c.partes.join(', ') + ')' : ''}`).join(' + ');
 const temPrecoPar = (it) => !!(it && typeof it.precoPar === 'number' && it.precoPar > 0 && it.linhas && it.linhas.length === 1);
 const qtdDe = (it) => Math.max(1, parseInt(it.qtd) || 1);
+const chavePar = (it) => (it && (it.promoGrupo || it.produtoId)) || '';
 function grupoPar(it) {
-  if (!temPrecoPar(it) || !it.produtoId) return [it];
-  const g = carrinho.filter(x => temPrecoPar(x) && x.produtoId === it.produtoId);
+  if (!temPrecoPar(it) || !chavePar(it)) return [it];
+  const g = carrinho.filter(x => temPrecoPar(x) && chavePar(x) === chavePar(it));
   return g.length ? g : [it];
 }
 const valorItem = (it) => {
@@ -711,7 +712,7 @@ function adicionarProdutoPronto(prod, variante = '', qtd = 1) {
     modeloId: 'pronto_' + prod.id, modeloNome: 'Porta-chaves pronto',
     titulo, variante: variante || '', varianteTipo: prod.varianteTipo || '', inclui: [], incluiCurto: [],
     nomes: [], texto: '', fonte: null, params: {}, nCores: 0, slots: [], partSlots: {}, cores: [],
-    qtd: q, precoPar: (typeof prod.precoPar === 'number' && prod.precoPar > 0) ? +prod.precoPar : null, linhas: [{ nome: titulo, unit: +prod.preco, detalhe: variante || 'Pronto' }],
+    qtd: q, precoPar: (typeof prod.precoPar === 'number' && prod.precoPar > 0) ? +prod.precoPar : null, promoGrupo: prod.promoGrupo || '', linhas: [{ nome: titulo, unit: +prod.preco, detalhe: variante || 'Pronto' }],
     medidas: [], thumb: fotoPronto(prod, variante) || 'img/logo-nelson3d.png', imagem: null, criado: new Date().toISOString(),
   };
   const existente = carrinho.find(x => x.pronto && x.produtoId === item.produtoId && (x.variante || '') === (item.variante || ''));

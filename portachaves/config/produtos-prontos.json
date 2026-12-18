@@ -18,7 +18,9 @@
           "nome": "Íman",
           "foto": "assets/produtos/trevo-iman.jpg"
         }
-      ]
+      ],
+      "precoPar": 7.0,
+      "promoGrupo": "sorte_2027"
     },
     {
       "id": "ferradura-sorte",
@@ -37,7 +39,9 @@
           "nome": "Íman",
           "foto": "assets/produtos/ferradura-iman.jpg"
         }
-      ]
+      ],
+      "precoPar": 7.0,
+      "promoGrupo": "sorte_2027"
     },
     {
       "id": "par-sorte-2027",
