@@ -1076,7 +1076,7 @@ function validarLoja() {
 function reduzirThumb(src, w = 320, h = 200) {
   return new Promise((res) => { if (!src) return res(''); const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(im, 0, 0, w, h); res(c.toDataURL('image/jpeg', 0.78)); }; im.onerror = () => res(''); im.src = src; });
 }
-const pcDoItem = (it) => ({ m: it.modeloId, t: it.texto ?? it.nomes.join('\n'), f: it.fonte, n: it.nCores, s: it.slots, p: it.params, ps: it.partSlots, q: it.qtd });
+const pcDoItem = (it) => it.pronto ? ({ m: it.modeloId, v: it.variante || '', q: it.qtd }) : ({ m: it.modeloId, t: it.texto ?? it.nomes.join('\n'), f: it.fonte, n: it.nCores, s: it.slots, p: it.params, ps: it.partSlots, q: it.qtd });
 async function payloadLoja(d) {
   const t = totaisLoja(); const itens = [];
   for (const it of carrinho) itens.push({ modeloId: it.modeloId, modeloNome: it.modeloNome, nomes: it.nomes, fonte: it.fonte, cores: it.cores, qtd: it.qtd, unidades: unidadesItem(it),
@@ -1222,8 +1222,28 @@ function ligarCliente() {
 }
 
 // ---------- 2.0.0: encomenda com vários porta-chaves no PC («?pedido=» v2) ----------
+// itens «pronto_*» (porta-chaves prontos) não têm modelo 3D — entram no carrinho a partir de produtos-prontos.json
+const prodProntoDe = (m) => (st.produtosProntos || []).find(p => 'pronto_' + p.id === m) || null;
+// no PC (não-CLIENTE) o catálogo de prontos não é carregado no arranque: carrega-o quando uma encomenda o pede
+async function carregarProntos() {
+  if ((st.produtosProntos || []).length) return st.produtosProntos;
+  try { const pp = await json('config/produtos-prontos.json'); st.produtosProntos = Array.isArray(pp.produtos) ? pp.produtos : []; } catch (e) { console.warn('produtos-prontos.json indisponível:', e.message); st.produtosProntos = []; }
+  return st.produtosProntos;
+}
+async function adicionarItemPedido(P, i) {
+  const it = P && P.itens && P.itens[i]; if (!it) return null;
+  if (/^pronto_/.test(String(it.m || ''))) {
+    await carregarProntos();
+    const prod = prodProntoDe(it.m);
+    if (!prod) { toast('⚠️ Produto pronto ' + it.m + ' não existe em produtos-prontos.json.'); return null; }
+    return adicionarProdutoPronto(prod, it.v || '', it.q);
+  }
+  if (await carregarItemPedido(i)) return adicionarAoCarrinho();
+  return null;
+}
 async function carregarItemPedido(i) {
-  const P = PEDIDO, it = P.itens[i]; if (!it || !st.modelos.some(m => m.id === it.m)) { toast('⚠️ Este item usa um modelo que não existe nesta versão.'); return false; }
+  const P = PEDIDO, it = P.itens[i];
+  if (it && /^pronto_/.test(String(it.m || ''))) { const pr = prodProntoDe(it.m); toast(pr ? '🎁 ' + pr.nome + ' (×' + (parseInt(it.q) || 1) + ') é um porta-chaves pronto — não precisa de 3MF.' : '⚠️ Produto pronto desconhecido: ' + it.m); return false; } if (!it || !st.modelos.some(m => m.id === it.m)) { toast('⚠️ Este item usa um modelo que não existe nesta versão.'); return false; }
   const padrao = ['silk-dourado', 'preto', 'branco', 'vermelho-cereja', 'verde-relva', 'amarelo', 'chocolate', 'silk-prateado'], s = Array.isArray(it.s) ? it.s : [];
   st.slots = [...s, ...padrao.slice(s.length)]; $('nCores').value = String(Math.min(st.maxCores, +it.n || 1));
   await escolherModelo(it.m, { _pedido: true, paramsPorModelo: { [it.m]: it.p || {} }, partSlotsPorModelo: { [it.m]: it.ps || {} }, textos: { [it.m]: it.t || '' }, fontes: { [it.m]: it.f || '' } });
@@ -1237,13 +1257,13 @@ function barraEncomenda(P) {
   d.innerHTML = `<img src="img/logo-nelson3d.png" alt=""><div class="be"><div class="bt"></div><div class="pills"></div></div><div class="ba"><button class="leve" data-a="tudo" title="Põe todas as peças no carrinho para fazer o Checkout (3MF de cada uma)">🛒 Pôr tudo no carrinho</button><button class="leve" data-a="x" title="Fechar">✕</button></div>`;
   d.querySelector('.bt').textContent = `📩 Encomenda ${P.id ? '#' + P.id : ''} · ${P.c || P.cliente || 'cliente'} (${tot} ${tot === 1 ? 'peça' : 'peças'})`;
   const pills = d.querySelector('.pills');
-  P.itens.forEach((it, i) => { const b = document.createElement('button'); b.className = 'pill'; const nm = String(it.t || '').split('\n').map(x => x.trim()).filter(Boolean).join(', ') || st.modelos.find(m => m.id === it.m)?.nome || it.m;
+  P.itens.forEach((it, i) => { const b = document.createElement('button'); b.className = 'pill'; const nm = String(it.t || '').split('\n').map(x => x.trim()).filter(Boolean).join(', ') || prodProntoDe(it.m)?.nome || st.modelos.find(m => m.id === it.m)?.nome || it.m;
     b.textContent = `${i + 1}. ${nm} (×${Math.max(1, parseInt(it.q) || 1)})`; b.title = st.modelos.find(m => m.id === it.m)?.nome || it.m; b.onclick = () => carregarItemPedido(i); pills.appendChild(b); });
   d.querySelector('[data-a=x]').onclick = () => { d.remove(); document.body.classList.remove('comBarraEnc'); };
   const msg = document.createElement('div'); msg.className = 'beMsg'; msg.hidden = true; d.appendChild(msg);
   botaoPasta(P, d.querySelector('.ba'), msg);
   d.querySelector('[data-a=tudo]').onclick = async (ev) => { const b = ev.target; b.disabled = true;
-    try { for (let i = 0; i < P.itens.length; i++) { if (await carregarItemPedido(i)) await adicionarAoCarrinho(); }
+    try { for (let i = 0; i < P.itens.length; i++) await adicionarItemPedido(P, i);
       if (P.c || P.cliente) $('ckCliente').value = P.c || P.cliente; toast(`🛒 ${P.itens.length} itens no carrinho — carrega em «✅ Checkout» para gravar os 3MF.`); }
     finally { b.disabled = false; } };
   document.body.appendChild(d); document.body.classList.add('comBarraEnc');
@@ -1326,7 +1346,8 @@ async function pdfEncomendaMarca({ id, cliente, est, ficheiros }) {
     for (const c of (it.cores || []).slice(0, 4)) { const hx = parseInt(String(c.cor).replace('#', ''), 16) || 0; doc.setFillColor((hx >> 16) & 255, (hx >> 8) & 255, hx & 255); doc.setDrawColor(120); doc.roundedRect(62, yy - 3, 4, 3.4, 0.6, 0.6, 'FD');
       doc.text(doc.splitTextToSize(`${c.nome}${c.partes && c.partes.length ? ' (' + c.partes.join(', ') + ')' : ''}`, 74)[0], 68, yy); yy += 4; }
     doc.setTextColor(110, 95, 80); doc.setFontSize(8.5);
-    if (it.medidas) { doc.text(`${it.medidas[0]} × ${it.medidas[1]} × ${it.medidas[2]} mm`, 62, yy); yy += 3.8; }
+    if (it.pronto) { const nt = [descItem(it), notaPar(it)].filter(Boolean).join(' · '); if (nt) { doc.text(nt, 62, yy); yy += 3.8; } }
+    if (it.medidas && it.medidas.length) { doc.text(`${it.medidas[0]} × ${it.medidas[1]} × ${it.medidas[2]} mm`, 62, yy); yy += 3.8; }
     if (ficheiros[i]) { doc.text(`Ficheiro: ${ficheiros[i]}`, 62, yy); yy += 3.8; }
     doc.setTextColor(...CAST);
     doc.setFontSize(10.5); const un = it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length;
@@ -1356,7 +1377,7 @@ async function criarPastaEncomenda(P, msg) {
     dizer('⏳ A preparar as peças da encomenda…');
     carrinho = [];
     if (ehMulti) {
-      for (let i = 0; i < P.itens.length; i++) { if (await carregarItemPedido(i)) await adicionarAoCarrinho(); }
+      for (let i = 0; i < P.itens.length; i++) await adicionarItemPedido(P, i);
     } else {
       if (!st.res) throw new Error('o porta-chaves deste pedido não está gerado');
       await adicionarAoCarrinho();
@@ -1367,8 +1388,9 @@ async function criarPastaEncomenda(P, msg) {
     dizer('⏳ A gerar os 3MF e o PDF…');
     const enc = await ficheirosEncomenda({ cliente: cliente || id || 'cliente', stl: false });
     const fich3 = enc.fich.filter(f => /\.(3mf|stl)$/i.test(f.nome) || f.nome.startsWith('STL/'));
-    const nomes3 = fich3.map(f => f.nome);
-    const { doc, totalFinal } = await pdfEncomendaMarca({ id, cliente, est, ficheiros: carrinho.map((it, i) => nomes3[i] || '') });
+    const nomes3t = fich3.map(f => f.nome); let k3 = 0;
+    const nomes3 = carrinho.map(it => it.pronto ? '' : (nomes3t[k3++] || ''));
+    const { doc, totalFinal } = await pdfEncomendaMarca({ id, cliente, est, ficheiros: nomes3 });
     const cli = nomePastaSeguro(cliente) || 'cliente';
     const pasta = id ? `${nomePastaSeguro(id)}_${cli}` : `${carimbo()}_${cli}`;
     const nomePdf = `Encomenda_${id ? nomePastaSeguro(id) + '_' : ''}${cli}.pdf`;
@@ -1377,7 +1399,11 @@ async function criarPastaEncomenda(P, msg) {
       `Cliente: ${cliente || '—'}`, est && est.data ? `Data da encomenda: ${fmtDataHora(est.data)}` : '', `Pasta criada em: ${new Date().toLocaleString('pt-PT')}`,
       `Estado: ${est ? est.estado : 'não confirmado (não consegui consultar o sistema de encomendas)'}${est && est.atualizado ? ' (atualizado em ' + fmtDataHora(est.atualizado) + ')' : ''}`,
       est && est.codigoCTT ? `Código CTT: ${est.codigoCTT}` : '', '',
-      ...carrinho.map((it, i) => `${i + 1}. ${tituloItem(it)} — ${it.modeloNome}${it.fonte ? ' — letra ' + it.fonte : ''}\n   Cores: ${coresTexto(it.cores)}\n   Quantidade: ${unidadesItem(it)} × ${euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length)} = ${euro(valorItem(it))}\n   Medidas: ${it.medidas ? it.medidas.join(' × ') + ' mm' : '—'}\n   Ficheiro: ${nomes3[i] || '—'}\n   Imprimir: ${unidadesItem(it)} un.  [ ] impresso   [ ] entregue\n`),
+      ...carrinho.map((it, i) => it.pronto ? `${i + 1}. ${tituloItem(it)} — Porta-chaves pronto (já feito, sem 3MF)
+   ${descItem(it)}
+   Quantidade: ${unidadesItem(it)} × ${euro(it.linhas[0].unit)} = ${euro(valorItem(it))}${notaPar(it) ? ' (' + notaPar(it) + ')' : ''}
+   Separar: ${unidadesItem(it)} un.  [ ] separado   [ ] entregue
+` : `${i + 1}. ${tituloItem(it)} — ${it.modeloNome}${it.fonte ? ' — letra ' + it.fonte : ''}\n   Cores: ${coresTexto(it.cores)}\n   Quantidade: ${unidadesItem(it)} × ${euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length)} = ${euro(valorItem(it))}\n   Medidas: ${it.medidas ? it.medidas.join(' × ') + ' mm' : '—'}\n   Ficheiro: ${nomes3[i] || '—'}\n   Imprimir: ${unidadesItem(it)} un.  [ ] impresso   [ ] entregue\n`),
       `Subtotal: ${euro(t.subtotal)} (${t.unidades} un.)`];
     if (t.desconto) R.push(`Desconto (${t.descontoTexto} × ${t.grupos}): −${euro(t.desconto)}`);
     if (est && est.portes != null) R.push(`Portes (${est.entrega}): ${euro(+est.portes)}`);
