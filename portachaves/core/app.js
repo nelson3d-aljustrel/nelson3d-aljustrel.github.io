@@ -968,7 +968,7 @@ function resumoPedido() {
 // ---------- 2.0.0: loja online (carrinho + checkout + Google Apps Script) ----------
 const PAGAMENTOS = { mbway: '📱 MB WAY', transferencia: '🏦 Transferência Bancária (IBAN / NIB)' };
 const ENTREGAS_PADRAO = [
-  { id: 'mao', nome: 'Levantamento no Café Aliança (centro de Aljustrel) ou local a combinar', portes: 0, ctt: false },
+  { id: 'mao', nome: 'Entrega em mão em Aljustrel (a combinar, ex. Café Aliança ou Bar do Jardim)', portes: 0, ctt: false },
   { id: 'ctt_normal', nome: 'CTT Correio Normal', portes: 2.0, ctt: true },
   { id: 'ctt_registado', nome: 'CTT Correio Registado (c/ rastreio)', portes: 5.0, ctt: true },
 ];
