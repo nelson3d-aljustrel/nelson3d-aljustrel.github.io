@@ -624,19 +624,39 @@ function guardarCarrinho() {
 }
 const coresTexto = (cores) => cores.map(c => `${c.nome}${c.partes?.length ? ' (' + c.partes.join(', ') + ')' : ''}`).join(' + ');
 const temPrecoPar = (it) => !!(it && typeof it.precoPar === 'number' && it.precoPar > 0 && it.linhas && it.linhas.length === 1);
+const qtdDe = (it) => Math.max(1, parseInt(it.qtd) || 1);
+function grupoPar(it) {
+  if (!temPrecoPar(it) || !it.produtoId) return [it];
+  const g = carrinho.filter(x => temPrecoPar(x) && x.produtoId === it.produtoId);
+  return g.length ? g : [it];
+}
 const valorItem = (it) => {
   const unit = it.linhas.reduce((a, l) => a + l.unit, 0);
-  const q = Math.max(1, parseInt(it.qtd) || 1);
-  if (temPrecoPar(it)) return Math.round((Math.floor(q / 2) * it.precoPar + (q % 2) * unit) * 100) / 100;
-  return unit * it.qtd;
+  const q = qtdDe(it);
+  if (!temPrecoPar(it)) return unit * it.qtd;
+  const grupo = grupoPar(it);
+  const n = grupo.reduce((a, x) => a + qtdDe(x), 0);
+  const groupValue = Math.round((Math.floor(n / 2) * it.precoPar + (n % 2) * unit) * 100) / 100;
+  let assigned = 0;
+  for (let i = 0; i < grupo.length; i++) {
+    const qi = qtdDe(grupo[i]);
+    const val = i === grupo.length - 1 ? Math.round((groupValue - assigned) * 100) / 100 : Math.round(groupValue * qi / n * 100) / 100;
+    assigned = Math.round((assigned + val) * 100) / 100;
+    if (grupo[i] === it) return val;
+  }
+  return groupValue;
 };
-const notaPar = (it) => temPrecoPar(it) && Math.floor((parseInt(it.qtd) || 1) / 2) > 0 ? 'Promoção 2 por ' + euro(it.precoPar) + ' aplicada' : '';
+const notaPar = (it) => {
+  if (!temPrecoPar(it)) return '';
+  const n = grupoPar(it).reduce((a, x) => a + qtdDe(x), 0);
+  return Math.floor(n / 2) > 0 ? 'Promoção 2 por ' + euro(it.precoPar) + ' aplicada' : '';
+};
 const unidadesItem = (it) => it.linhas.length * it.qtd;
 const tituloItem = (it) => ehProduto(it) ? (it.titulo || 'Litofano curvo (foto do cliente)') : it.nomes.length ? `«${it.nomes.join('», «')}»` : 'Logótipo';
 // 1.2.6: «porta-chaves» só quando o carrinho só tem porta-chaves; com o litofano passa a «artigo(s)»
-const soPortaChaves = () => !carrinho.some(ehProduto);
+const soPortaChaves = () => !carrinho.some(it => ehProduto(it) && !it.pronto);
 const palavraUn = (n) => soPortaChaves() ? 'porta-chaves' : (n === 1 ? 'artigo' : 'artigos');
-const descItem = (it) => it.pronto ? (it.variante ? 'Variante: ' + it.variante : 'Porta-chaves pronto') : (ehProduto(it) ? (it.incluiCurto || it.inclui || []).join(' · ') : coresTexto(it.cores));
+const descItem = (it) => it.pronto ? (it.variante ? (it.varianteTipo === 'cor' ? 'Cor: ' : 'Variante: ') + it.variante : 'Porta-chaves pronto') : (ehProduto(it) ? (it.incluiCurto || it.inclui || []).join(' · ') : coresTexto(it.cores));
 function sairModoEdicao() {
   st.editandoItemId = null;
   if ($('editBanner')) $('editBanner').hidden = true;
@@ -684,12 +704,12 @@ function adicionarProdutoPronto(prod, variante = '', qtd = 1) {
     return null;
   }
   const q = Math.max(1, parseInt(qtd) || 1);
-  const titulo = prod.nome + (variante ? ' — ' + variante : '');
+  const titulo = prod.nome + (variante ? (prod.varianteTipo === 'cor' ? ' (' + variante + ')' : ' — ' + variante) : '');
   const item = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     produto: true, pronto: true, produtoId: prod.id,
     modeloId: 'pronto_' + prod.id, modeloNome: 'Porta-chaves pronto',
-    titulo, variante: variante || '', inclui: [], incluiCurto: [],
+    titulo, variante: variante || '', varianteTipo: prod.varianteTipo || '', inclui: [], incluiCurto: [],
     nomes: [], texto: '', fonte: null, params: {}, nCores: 0, slots: [], partSlots: {}, cores: [],
     qtd: q, precoPar: (typeof prod.precoPar === 'number' && prod.precoPar > 0) ? +prod.precoPar : null, linhas: [{ nome: titulo, unit: +prod.preco, detalhe: variante || 'Pronto' }],
     medidas: [], thumb: fotoPronto(prod, variante) || 'img/logo-nelson3d.png', imagem: null, criado: new Date().toISOString(),
@@ -784,7 +804,8 @@ function limparCarrinho(perguntar = true) {
 function textoCarrinho() {
   const t = totalCarrinho(); const L = ['Olá! 😊 Aqui fica a proposta da tua encomenda:', ''];
   carrinho.forEach((it, i) => {
-    if (ehProduto(it)) { L.push(`${i + 1}) 🖼️ ${tituloItem(it)} — com base Nelson 3D e vela LED`); L.push(`    ✅ Inclui: ${(it.inclui || []).join('; ')}`); }
+    if (it.pronto) { L.push(`${i + 1}) 🔑 Porta-chaves pronto — ${tituloItem(it)}`); L.push(`    🔑 ${descItem(it)}`); }
+    else if (ehProduto(it)) { L.push(`${i + 1}) 🖼️ ${tituloItem(it)} — com base Nelson 3D e vela LED`); L.push(`    ✅ Inclui: ${(it.inclui || []).join('; ')}`); }
     else { L.push(`${i + 1}) 🔑 ${it.modeloNome} — ${tituloItem(it)}${it.fonte ? ` (letra ${it.fonte})` : ''}`);
     L.push(`    🎨 ${coresTexto(it.cores)}`); }
     L.push(`    📦 ${unidadesItem(it)} × ${euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length)} = ${euro(valorItem(it))}` + (notaPar(it) ? ' (' + notaPar(it) + ')' : ''));
@@ -867,6 +888,13 @@ async function ficheirosEncomenda({ cliente, telefone = '', notas = '', stl = fa
   for (let i = 0; i < carrinho.length; i++) {
     const it = carrinho[i]; ckEstado(`A gerar ${i + 1}/${carrinho.length}: ${tituloItem(it)}…`);
     await new Promise(r => setTimeout(r, 0));
+    if (it.pronto) {
+      linhasResumo.push((i + 1) + '. ' + tituloItem(it) + ' — Porta-chaves pronto',
+        '   ' + descItem(it),
+        '   Quantidade: ' + unidadesItem(it) + ' × ' + euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length) + ' = ' + euro(valorItem(it)) + (notaPar(it) ? ' (' + notaPar(it) + ')' : ''),
+        '   Imprimir: ' + unidadesItem(it) + ' un.  [ ] impresso   [ ] entregue', '');
+      continue;
+    }
     if (ehProduto(it)) { // 1.2.6: artigo de preço fixo — junta os ficheiros do artigo (STL da base) e as instruções
       const m = st.modelos.find(x => x.id === it.modeloId); const P = m?.produto; const nn = String(i + 1).padStart(2, '0');
       const nomesF = [];
@@ -1131,8 +1159,8 @@ function desenharProntos() {
     const nota = prod.nota ? `<p class="prontoNota">${esc(prod.nota)}</p>` : '';
     const desc = prod.descricao ? `<p class="prontoDesc">${esc(prod.descricao)}</p>` : '';
     const opcoes = vars.length
-      ? `<label class="prontoLbl">Versão <select class="prontoVar" required>
-           <option value="">Escolhe a versão</option>
+      ? `<label class="prontoLbl">${prod.varianteTipo === 'cor' ? 'Cor' : 'Versão'} <select class="prontoVar" required>
+           <option value="">${prod.varianteTipo === 'cor' ? 'Escolhe a cor' : 'Escolhe a versão'}</option>
            ${vars.map(v => `<option value="${esc(v.nome)}" data-foto="${esc(v.foto)}">${esc(v.nome)}</option>`).join('')}
          </select></label>`
       : '';
@@ -1163,7 +1191,7 @@ function desenharProntos() {
       const prod = lista[+btn.dataset.idx];
       const sel = card.querySelector('.prontoVar');
       const variante = sel ? sel.value : '';
-      if (sel && !variante) { toast('Escolhe a versão antes de adicionar ao carrinho.'); sel.focus(); return; }
+      if (sel && !variante) { toast(prod.varianteTipo === 'cor' ? 'Escolhe a cor antes de adicionar ao carrinho.' : 'Escolhe a versão antes de adicionar ao carrinho.'); sel.focus(); return; }
       const qtd = Math.max(1, parseInt(card.querySelector('.prontoQtd')?.value) || 1);
       adicionarProdutoPronto(prod, variante, qtd);
     };

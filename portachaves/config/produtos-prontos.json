@@ -79,8 +79,18 @@
       "preco": 3.5,
       "foto": "assets/produtos/gasometro.jpg",
       "descricao": "Porta-chaves do gasómetro de mineiro com lanterna.",
-      "variantes": [],
-      "precoPar": 6.0
+      "variantes": [
+        {
+          "nome": "Silk Cobre",
+          "foto": "assets/produtos/gasometro.jpg"
+        },
+        {
+          "nome": "Silk Dourado",
+          "foto": "assets/produtos/gasometro.jpg"
+        }
+      ],
+      "precoPar": 6.0,
+      "varianteTipo": "cor"
     },
     {
       "id": "transtagana",
@@ -89,8 +99,18 @@
       "preco": 3.5,
       "foto": "assets/produtos/transtagana.jpg",
       "descricao": "Porta-chaves da Transtagana.",
-      "variantes": [],
-      "precoPar": 6.0
+      "variantes": [
+        {
+          "nome": "Silk Cobre",
+          "foto": "assets/produtos/transtagana.jpg"
+        },
+        {
+          "nome": "Silk Dourado",
+          "foto": "assets/produtos/transtagana.jpg"
+        }
+      ],
+      "precoPar": 6.0,
+      "varianteTipo": "cor"
     }
   ]
 }
