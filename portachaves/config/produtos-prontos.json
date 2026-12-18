@@ -1,0 +1,96 @@
+{
+  "_ajuda": "Catálogo de porta-chaves prontos da Nelson 3D. Preços só os confirmados pelo Nelson. Produtos sem preço ficam disponivel false e preco null e mostram Sob consulta.",
+  "produtos": [
+    {
+      "id": "trevo-sorte-2027",
+      "nome": "Trevo da Sorte 2027",
+      "disponivel": true,
+      "preco": 4.0,
+      "foto": "assets/produtos/trevo-portachaves.jpg",
+      "descricao": "Trevo de quatro folhas com moeda de 1 cêntimo. Porta-chaves ou íman.",
+      "nota": "Edição limitada",
+      "variantes": [
+        {
+          "nome": "Porta-chaves",
+          "foto": "assets/produtos/trevo-portachaves.jpg"
+        },
+        {
+          "nome": "Íman",
+          "foto": "assets/produtos/trevo-iman.jpg"
+        }
+      ]
+    },
+    {
+      "id": "ferradura-sorte",
+      "nome": "Ferradura da Sorte",
+      "disponivel": true,
+      "preco": 4.0,
+      "foto": "assets/produtos/ferradura-portachaves.jpg",
+      "descricao": "Ferradura com moeda de 1 cêntimo e trevinho na base. Porta-chaves ou íman.",
+      "nota": "Edição limitada",
+      "variantes": [
+        {
+          "nome": "Porta-chaves",
+          "foto": "assets/produtos/ferradura-portachaves.jpg"
+        },
+        {
+          "nome": "Íman",
+          "foto": "assets/produtos/ferradura-iman.jpg"
+        }
+      ]
+    },
+    {
+      "id": "par-sorte-2027",
+      "nome": "Par Coleção Sorte 2027",
+      "disponivel": true,
+      "preco": 7.0,
+      "foto": "assets/produtos/par-sorte-2027.jpg",
+      "descricao": "Trevo + Ferradura, cada um com moeda de 1 cêntimo.",
+      "nota": "Edição limitada - par trevo + ferradura",
+      "variantes": [
+        {
+          "nome": "Porta-chaves",
+          "foto": "assets/produtos/par-sorte-2027.jpg"
+        },
+        {
+          "nome": "Íman",
+          "foto": "assets/produtos/par-sorte-2027-iman.jpg"
+        },
+        {
+          "nome": "Combinado (um porta-chaves e um íman)",
+          "foto": "assets/produtos/par-sorte-2027.jpg"
+        }
+      ]
+    },
+    {
+      "id": "capacete-mineiro",
+      "nome": "Capacete de Mineiro com Lanterna",
+      "disponivel": true,
+      "preco": 3.5,
+      "foto": "assets/produtos/capacete-mineiro.jpg",
+      "descricao": "Porta-chaves do capacete de mineiro com lanterna.",
+      "variantes": [],
+      "precoPar": 6.0
+    },
+    {
+      "id": "gasometro",
+      "nome": "Gasómetro de Mineiro",
+      "disponivel": true,
+      "preco": 3.5,
+      "foto": "assets/produtos/gasometro.jpg",
+      "descricao": "Porta-chaves do gasómetro de mineiro com lanterna.",
+      "variantes": [],
+      "precoPar": 6.0
+    },
+    {
+      "id": "transtagana",
+      "nome": "Transtagana",
+      "disponivel": true,
+      "preco": 3.5,
+      "foto": "assets/produtos/transtagana.jpg",
+      "descricao": "Porta-chaves da Transtagana.",
+      "variantes": [],
+      "precoPar": 6.0
+    }
+  ]
+}

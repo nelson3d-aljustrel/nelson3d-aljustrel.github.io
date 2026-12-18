@@ -33,7 +33,8 @@ export default {
     if (p.metadeBaixo === 'estrelas') for (const [x, y, r] of [[0, -0.7, 0.18], [-0.42, -0.55, 0.11], [0.42, -0.55, 0.11]]) d.push(por(M.estrela(r * u, r * u * 0.45, 5, 90), x * u, y * u));
     if (p.metadeBaixo === 'flocos') for (const [x, y, r] of [[0, -0.66, 0.2], [-0.5, -0.5, 0.13], [0.5, -0.5, 0.13]]) d.push(por(M.floco(r * u), x * u, y * u));
     let deco = uniao(d).intersect(dentro).subtract(corpo);
-    const L = M.ligar(corpo, deco, 1.4); if (L.pontes) { deco = deco.add(L.pontes.intersect(dentro).subtract(corpo)); }
+    const L = M.ligar(corpo, deco, 1.6); if (L.pontes) { deco = deco.add(L.pontes.intersect(dentro).subtract(corpo)); }
+    { const uAll = corpo.add(deco).decompose(); if (uAll.length > 1) { uAll.sort((a, b) => b.area() - a.area()); deco = deco.intersect(uAll[0]); } }
     const ext = (cs, h, z = 0) => cs.isEmpty() ? null : cs.extrude(h).translate([0, 0, z]);
     const bb = corpo.bounds();
     return { pieces: [{ nome: texto, partes: { corpo: ext(corpo, T), decoracao: ext(deco, T), nome: ext(nome, p.relevo, T) }, junta: null }], avisos, texto,

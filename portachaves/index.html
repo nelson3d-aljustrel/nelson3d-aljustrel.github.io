@@ -13,29 +13,103 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&family=Source+Sans+3:wght@400;600&display=swap">
 <link rel="icon" type="image/png" href="img/favicon.png">
-<link rel="stylesheet" href="css/app.css?v=2.1.0">
+<link rel="stylesheet" href="css/app.css?v=4.0.0">
 <script src="online-shim.js"></script>
 </head>
 <body>
 <header>
   <div class="marca soLocal"><img class="logoMarca" src="img/logo-nelson3d.png" alt="Nelson 3D"> <b>PortaChaves3D</b> <span id="versao" class="versao">v…</span></div>
-  <div class="marca soCliente"><img class="logoMarca" src="img/logo-nelson3d.png" alt="Nelson 3D — Aljustrel · Portugal"> <span class="marcaTxt"><b>NELSON 3D</b><small>Porta-chaves personalizados · Aljustrel</small></span></div>
+  <a href="#inicio" class="marca soCliente marcaLink" id="logoNav"><img class="logoMarca" src="img/logo-nelson3d.png" alt="Nelson 3D — Aljustrel · Portugal"> <span class="marcaTxt"><b>NELSON 3D</b><small>Aljustrel · Portugal</small></span></a>
+  <nav class="navCliente soCliente" aria-label="Áreas da loja">
+    <button type="button" class="navBtn ativo" data-area="inicio">Início</button>
+    <button type="button" class="navBtn" data-area="personalizaveis">Personalizáveis</button>
+    <button type="button" class="navBtn" data-area="prontos">Porta-chaves prontos</button>
+  </nav>
   <div class="dica soLocal">Tudo corre no teu PC, sem internet. Exporta 3MF só com geometria para o OrcaSlicer.</div>
-  <div class="dica soCliente">Escreve o nome, escolhe o modelo e as cores e vê o teu porta-chaves em 3D. Depois carrega em «➕ Adicionar ao carrinho».</div>
   <button id="bCarHeader" class="soCliente btnCarHeader" type="button">🛒 Carrinho (<span class="nCar">0</span>)</button>
-  <button id="btnAtualizar" class="leve">Atualizações</button>
+  <button id="btnAtualizar" class="leve soLocal">Atualizações</button>
 </header>
-<main>
+
+<div class="faixaConfianca soCliente">
+  <span>🏷️ desde 3,50 €</span>
+  <span>⏱️ Produção em 4 dias</span>
+  <span>📍 Levantamento no Café Aliança, centro de Aljustrel, ou local a combinar · Envio CTT para todo o país</span>
+</div>
+
+<!-- ÁREA 1: ENTRADA PRINCIPAL (HOMEPAGE) — apenas versão cliente -->
+<section id="secInicio" class="areaCliente soCliente" data-area-view="inicio">
+  <div class="heroN3">
+    <div class="heroTexto">
+      <div class="heroSelo">Aljustrel · Portugal · Produção própria</div>
+      <h1>Peças impressas em 3D, feitas à medida em Aljustrel</h1>
+      <p class="heroLead">Cria o teu porta-chaves personalizado com o teu nome em 3D ou explora os nossos porta-chaves prontos. Tudo feito em Aljustrel, com acabamento cuidado.</p>
+      <div class="heroAcoes">
+        <button type="button" class="btnCobre heroBtn" data-ir="personalizaveis">✨ Personalizáveis</button>
+        <button type="button" class="btnTeal heroBtn" data-ir="prontos">🔑 Porta-chaves prontos</button>
+      </div>
+      <div class="heroMeta">
+        <span><b>desde 3,50 €</b></span>
+        <span>·</span>
+        <span><b>Produção em 4 dias</b></span>
+        <span>·</span>
+        <span>Levantamento grátis no Café Aliança (Aljustrel) ou envio CTT</span>
+      </div>
+    </div>
+    <div class="heroLogoWrap">
+      <img src="img/logo-nelson3d-512.png" alt="Logótipo oficial Nelson 3D — Aljustrel · Portugal" class="heroLogo">
+    </div>
+  </div>
+
+  <div class="blocoPassos">
+    <h2>Como encomendar em 3 passos</h2>
+    <div class="passosGrid">
+      <div class="passoCard">
+        <span class="passoNum">1</span>
+        <h3>Personaliza ou escolhe</h3>
+        <p>Escreve o nome, escolhe modelo e cores em 3D — ou junta porta-chaves prontos no mesmo carrinho — e pede orçamento.</p>
+      </div>
+      <div class="passoCard">
+        <span class="passoNum">2</span>
+        <h3>Orçamento e pagamento</h3>
+        <p>Recebes o orçamento por e-mail e pagas por <b>MB WAY</b> ou <b>transferência bancária</b>. A produção só começa após pagamento confirmado.</p>
+      </div>
+      <div class="passoCard">
+        <span class="passoNum">3</span>
+        <h3>Produção em 4 dias e entrega</h3>
+        <p>Levantamento grátis no <b>Café Aliança (centro de Aljustrel)</b> ou local a combinar, ou envio CTT (Normal +2,00 € · Registado +5,00 €).</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="blocoGaleria">
+    <div class="blocoTopo">
+      <h2>Peças reais Nelson 3D</h2>
+      <p class="desc">Coleção Sorte 2027, capacete de mineiro e gasómetro de mineiro.</p>
+    </div>
+    <div class="galeriaSlots">
+      <figure class="fotoSlot fotoReal"><img src="assets/produtos/par-sorte-2027.jpg" alt="Coleção Sorte 2027, trevo e ferradura"><figcaption><b>Coleção Sorte 2027</b><small>Trevo + Ferradura · 4 € cada · par 7 €</small></figcaption></figure>
+      <figure class="fotoSlot fotoReal"><img src="assets/produtos/capacete-mineiro.jpg" alt="Capacete de mineiro com lanterna"><figcaption><b>Capacete de Mineiro</b><small>3,50 € · 2 por 6 €</small></figcaption></figure>
+      <figure class="fotoSlot fotoReal"><img src="assets/produtos/gasometro.jpg" alt="Gasómetro de mineiro com lanterna"><figcaption><b>Gasómetro de Mineiro</b><small>3,50 € · 2 por 6 €</small></figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ÁREA 2: CONFIGURADOR (PERSONALIZÁVEIS) -->
+<main id="secPersonalizaveis" data-area-view="personalizaveis">
 <aside id="painel">
+  <div id="editBanner" class="editBanner" hidden>
+    <span>✏️ A editar item do carrinho</span>
+    <button type="button" id="bCancelarEdit" class="leve">Cancelar</button>
+  </div>
   <section>
-    <label>Modelo</label>
+    <label for="modelo">Modelo</label>
     <select id="modelo"></select>
     <p id="modeloDesc" class="desc"></p>
   </section>
   <section id="secTexto">
-    <label>Nome(s) <small>(um por linha = vários porta-chaves no mesmo 3MF)</small></label>
+    <label for="texto">Nome(s) <small>(um por linha = vários porta-chaves)</small></label>
     <textarea id="texto" rows="2">NELSON</textarea>
-    <div id="avisos" class="avisos"></div>
+    <div id="avisos" class="avisos" hidden></div>
   </section>
   <section id="secImagem" hidden>
     <label>Imagem do logótipo (PNG/JPG)</label>
@@ -43,34 +117,34 @@
     <img id="imgPreview" class="imgprev" alt="">
   </section>
   <section id="secFonte">
-    <label>Tipo de letra</label>
+    <label for="fonte">Tipo de letra</label>
     <select id="fonte"></select>
-    <label class="mini">Usar outra fonte (.ttf/.otf):</label><input type="file" id="fonteFicheiro" accept=".ttf,.otf">
+    <div class="soLocal"><label class="mini">Usar outra fonte (.ttf/.otf):</label><input type="file" id="fonteFicheiro" accept=".ttf,.otf"></div>
   </section>
   <section id="secProduto" class="produto-lado" hidden></section>
   <section id="secMedidas">
-    <label>Medidas</label>
+    <label>Opções do modelo</label>
     <div id="params"></div>
   </section>
   <section id="secCores">
-    <label>Cores <small>(até <span id="maxCores">4</span> agora; 8 com a MX Pro)</small></label>
+    <label>Cores <small class="soLocal">(até <span id="maxCores">4</span> agora; 8 com a MX Pro)</small></label>
     <div class="linha"><span>N.º de cores</span><select id="nCores"></select></div>
     <div id="slots"></div>
     <div id="partesCor"></div>
-    <details><summary>Adicionar cor nova</summary>
+    <details class="soLocal"><summary>Adicionar cor nova</summary>
       <div class="linha"><input id="novaNome" placeholder="Nome (ex.: PLA Azul HS)"><input id="novaCor" type="color" value="#2E6FD8"></div>
       <label class="mini"><input type="checkbox" id="novaSilk"> Silk (brilho)</label>
       <button id="btnNovaCor" class="leve">Guardar cor</button>
-      <p class="desc">Fica guardada neste Mac. Para ficar permanente, também a podes pôr em <code>config/filamentos.json</code>.</p>
+      <p class="desc">Fica guardada neste PC. Para ficar permanente, também a podes pôr em <code>config/filamentos.json</code>.</p>
     </details>
   </section>
   <section id="secPreco" class="precos">
     <label>Quantidade e preço</label>
-    <div class="linha"><span>Quantidade <small id="qtdAjuda">(cópias de cada nome)</small></span><input id="qtd" type="number" min="1" step="1" value="1" class="num"></div>
+    <div class="linha"><span>Quantidade <small id="qtdAjuda">(n.º de porta-chaves)</small></span><input id="qtd" type="number" min="1" step="1" value="1" class="num"></div>
     <div class="linha soLocal"><span>Preço manual por unidade <small>(logótipo, ou para substituir a tabela)</small></span><input id="precoManual" class="num" placeholder="€" inputmode="decimal"></div>
     <div id="precoBox" class="precobox">—</div>
     <div class="linha soLocal"><button id="bCopiar" class="leve largo">📋 Copiar texto da proposta</button><button id="bPartilhar" class="leve largo">📤 Partilhar</button></div>
-    <details id="detPrecos"><summary>⚙️ Preços (editar a tabela)</summary>
+    <details id="detPrecos" class="soLocal"><summary>⚙️ Preços (editar a tabela)</summary>
       <div id="tabPrecos"></div>
       <div class="linha"><button id="bGuardarPrecos" class="leve largo prim2">💾 Guardar preços</button><button id="bReporPrecos" class="leve largo">↺ Preços da folha A4</button></div>
       <p id="precosEstado" class="desc"></p>
@@ -79,10 +153,10 @@
   <section id="secLoja" class="soCliente loja">
     <button id="bAddLoja" type="button" class="btnOuro">➕ Adicionar ao carrinho</button>
     <button id="bVerCarrinho" type="button" class="btnTeal">🛒 Ver carrinho / Encomendar (<span class="nCar">0</span>)</button>
-    <p class="desc">Podes juntar vários porta-chaves diferentes (nomes, modelos e cores) na mesma encomenda.</p>
-    <p class="avisoPagamento">ℹ️ A impressão 3D dos porta-chaves só é iniciada após o pagamento e a respetiva confirmação.</p>
+    <p class="desc">Podes juntar porta-chaves personalizáveis e prontos na mesma encomenda.</p>
+    <p class="avisoPagamento">ℹ️ Produção em 4 dias após pagamento confirmado (MB WAY ou transferência).</p>
   </section>
-  <section id="secCarrinho" class="carrinho">
+  <section id="secCarrinho" class="carrinho soLocal">
     <button id="bAddCarrinho" class="prim2 largo addcar">🛒 Adicionar ao carrinho</button>
     <details id="detCarrinho" open><summary>🛒 Carrinho do cliente <span id="carConta" class="contab">0</span></summary>
       <div id="carLista" class="carlista"><p class="desc">Ainda vazio. Configura um porta-chaves e carrega em «Adicionar ao carrinho».</p></div>
@@ -91,30 +165,68 @@
       <div class="linha"><button id="bCopiarCar" class="leve largo">📋 Copiar texto (com total)</button><button id="bPartilharCar" class="leve largo">📤 Partilhar</button></div>
     </details>
   </section>
-  <section class="botoes">
-    <div id="grpExportar">
-    <label class="mini"><input type="checkbox" id="limpeza" checked> Juntar o cilindro de limpeza do bico (Ø11 mm, 15 mm à esquerda do nome)</label>
-    <button id="b3mf" class="prim">⬇ 3MF (só geometria, cores separadas)</button>
-    <button id="bstl">⬇ STL (tudo junto)</button>
-    <button id="bstlzip">⬇ STL por parte (ZIP)</button>
-    <div class="linha"><button id="bpng">🖼 Exportar render PNG</button><select id="fundo"><option value="branco">fundo branco</option><option value="transparente">transparente</option></select></div>
-    </div>
-    <details open><summary>📄 Proposta em PDF (para o cliente)</summary>
-      <input id="pdfCliente" placeholder="Nome do cliente (opcional)">
-      <textarea id="pdfNotas" rows="2" placeholder="Notas (opcional)"></textarea>
-      <button id="bpdf">📄 Gerar PDF da proposta (com preço)</button>
-    </details>
-  </section>
+  
 </aside>
 <section id="vista">
-  <div id="topo"><b id="medidas">—</b><span id="estado"></span>
-    <span class="dir" id="topoBotoes"><label class="mini"><input type="checkbox" id="animar"> Testar articulação</label>
-    <button id="vFrente" class="leve">Frente</button><button id="vTopo" class="leve">Cima</button><button id="vIso" class="leve">3/4</button></span></div>
-  <div id="canvas3d"></div>
+  <div id="topo"><b id="medidas">—</b><span id="estado">A carregar modelos…</span>
+    <span class="dir" id="topoBotoes">
+      <label class="mini" id="lblAnimar"><input type="checkbox" id="animar"> Testar articulação</label>
+      <button id="vTopo" class="leve" type="button">Cima</button>
+      <button id="vIso" class="leve" type="button">3/4</button>
+      <button id="vRepor" class="leve" type="button">↺ Repor vista</button>
+      <button id="vFrente" class="leve soLocal" type="button">Frente</button>
+    </span>
+  </div>
+  <div id="canvas3d"><div id="loader3d" class="loader3d"><span>⏳ A carregar modelos…</span></div></div>
   <div id="vitrine" class="vitrine" hidden></div>
   <div id="info" class="info"></div>
 </section>
 </main>
+
+<!-- ÁREA 3: PORTA-CHAVES PRONTOS — apenas versão cliente -->
+<section id="secProntos" class="areaCliente soCliente" data-area-view="prontos" hidden>
+  <div class="prontosTopo">
+    <div>
+      <h1>Porta-chaves prontos</h1>
+      <p class="desc">Peças originais Nelson 3D impressas em Aljustrel. Podes juntá-las no mesmo carrinho com os porta-chaves personalizados.</p>
+    </div>
+    <button type="button" class="btnTeal" data-ir="personalizaveis">✨ Ir para Personalizáveis</button>
+  </div>
+  <div id="prontosGrid" class="prontosGrid"></div>
+</section>
+
+<footer class="rodape soCliente">
+  <div class="rodapeIn">
+    <div class="rodapeMarca">
+      <img src="img/logo-nelson3d.png" alt="Nelson 3D">
+      <div>
+        <b>NELSON 3D · Aljustrel, Portugal</b>
+        <small>Peças impressas em 3D, feitas à medida · Produção própria</small>
+      </div>
+    </div>
+    <div class="rodapeInfo">
+      <span>🏷️ <b>desde 3,50 €</b></span>
+      <span>⏱️ <b>Produção em 4 dias</b></span>
+      <span>📍 Levantamento no Café Aliança, centro de Aljustrel, ou local a combinar · Envio CTT para todo o país (Normal +2,00 € · Registado +5,00 €)</span>
+    </div>
+  </div>
+</footer>
+
+<!-- BARRA FIXA DE TELEMÓVEL (Personalizáveis) -->
+<div id="barraMobile" class="barraMobile soCliente" hidden>
+  <div class="mobInfo">
+    <small>Preço estimado</small>
+    <b id="mobPreco">desde 3,50 €</b>
+  </div>
+  <button id="mobAdd" type="button" class="btnOuro mobBtn">➕ Adicionar ao carrinho</button>
+</div>
+
+<!-- BOTÃO FLUTUANTE WHATSAPP -->
+<a id="btnWhatsapp" class="btnWhatsapp soCliente" href="https://wa.me/351960045962?text=Ol%C3%A1%20Nelson%2C%20vi%20o%20site%20da%20Nelson%203D%20e%20queria%20fazer%20uma%20pergunta%2Fencomenda." target="_blank" rel="noopener noreferrer" aria-label="Falar no WhatsApp com a Nelson 3D">
+  <span class="waIco" aria-hidden="true">💬</span>
+  <span class="waTxt">WhatsApp</span>
+</a>
+
 <dialog id="dlgAtualizar">
   <h3>Atualizações</h3>
   <p>Versão instalada: <b id="dlgVersao"></b></p>
@@ -123,12 +235,19 @@
   <p class="desc">Modelos novos aparecem sozinhos na lista depois da atualização (pasta <code>app/models</code>).</p>
   <button onclick="this.closest('dialog').close()">Fechar</button>
 </dialog>
-<button id="fabCarrinho" class="soCliente fabCarrinho" type="button" hidden>🛒 <span class="nCar">0</span></button>
+
 <dialog id="dlgLoja" class="soClienteDlg drawer">
   <div class="drawerTopo"><img src="img/logo-nelson3d.png" alt=""><div><b>O teu carrinho</b><small>Nelson 3D · Aljustrel</small></div><button id="ljFechar" type="button" class="fechar" aria-label="Fechar">✕</button></div>
+  <div class="drawerPassos">
+    <span><b>1.</b> Pede orçamento</span>
+    <span>→</span>
+    <span><b>2.</b> Paga (MB WAY / transf.)</span>
+    <span>→</span>
+    <span><b>3.</b> Produção em 4 dias</span>
+  </div>
   <form id="lojaForm" novalidate>
     <div id="ljItens"></div>
-    <button id="ljContinuar" type="button" class="leve largo">➕ Continuar a criar porta-chaves</button>
+    <button id="ljContinuar" type="button" class="leve largo">➕ Continuar a escolher</button>
     <h4><span class="nPasso">1</span> Entrega</h4>
     <div id="ljEntregas" class="opcoes"></div>
     <div id="ljMorada" class="caixaMorada" hidden>
@@ -146,10 +265,10 @@
     <h4><span class="nPasso">3</span> Pagamento</h4>
     <div id="ljPagamentos" class="opcoes duasCol"></div>
     <div id="ljTotais" class="ljTotais"></div>
-    <p class="avisoPagamento">ℹ️ A impressão 3D dos porta-chaves só é iniciada após o pagamento e a respetiva confirmação.</p>
+    <p class="avisoPagamento">ℹ️ Recebes o orçamento por e-mail e pagas por MB WAY ou transferência. A produção (4 dias) só começa após pagamento confirmado.</p>
     <input id="ljMel" type="text" tabindex="-1" autocomplete="off" class="mel" aria-hidden="true">
     <div id="ljEstado" class="ljEstado"></div>
-    <button id="ljEnviar" type="submit" class="btnOuro">📨 Confirmar encomenda</button>
+    <button id="ljEnviar" type="submit" class="btnOuro">📨 Pedir orçamento / Confirmar encomenda</button>
     <button id="ljCopiar" type="button" class="leve largo" hidden>📋 Copiar resumo da encomenda</button>
   </form>
   <div id="ljFeito" class="ljFeito" hidden>
@@ -159,11 +278,12 @@
     <div class="linhaF"><span>Total</span><b id="ljFeitoTotal"></b></div>
     <div class="linhaF"><span>Pagamento</span><b id="ljFeitoPag"></b></div>
     <p>Enviámos o orçamento e os dados de pagamento para <b id="ljFeitoEmail"></b> <small>(se não o vires, espreita o Spam ou as Promoções)</small>.</p>
-    <p class="avisoPagamento">ℹ️ A impressão 3D dos porta-chaves só é iniciada após o pagamento e a respetiva confirmação.</p>
+    <p class="avisoPagamento">ℹ️ A produção em 3D (4 dias) só começa após o pagamento confirmado.</p>
     <a id="ljAcompanhar" class="btnTeal" href="acompanhar.html">📦 Acompanhar a minha encomenda</a>
     <button id="ljFechar2" type="button" class="leve largo">Fechar</button>
   </div>
 </dialog>
+
 <dialog id="dlgCheckout">
   <h3>✅ Checkout da encomenda</h3>
   <p id="ckResumo" class="desc"></p>
@@ -176,6 +296,6 @@
   <div class="linha"><button id="ckGravar" class="prim2 largo">💾 Gravar encomenda no PC</button><button id="ckZip" class="leve largo">⬇ Descarregar ZIP</button></div>
   <div class="linha"><button id="ckAbrir" class="leve largo" hidden>📂 Abrir pasta da encomenda</button><button id="ckEsvaziar" class="leve largo" hidden>🗑 Esvaziar carrinho</button><button id="ckFechar" class="leve largo">Fechar</button></div>
 </dialog>
-<script type="module" src="core/app.js?v=2.1.0"></script>
+<script type="module" src="core/app.js?v=4.0.0"></script>
 </body>
 </html>

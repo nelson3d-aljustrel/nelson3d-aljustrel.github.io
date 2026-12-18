@@ -23,7 +23,7 @@ export default {
     const meio = [[-0.3, 1.0], [-0.62, 0.9], [-1.0, 0.08], [-0.76, -0.02], [-0.56, 0.42], [-0.56, -0.95]];
     const pts = [...meio, ...meio.slice().reverse().map(([x, y]) => [-x, y]), [0.16, 0.9], [0, 0.86], [-0.16, 0.9]];
     let corpo = poly(P(pts)).offset(-1.2, 'Round').offset(1.2, 'Round');
-    corpo = corpo.add(circ(4.2, 0, s * 0.98 + 3.2, 40).subtract(circ(2.1, 0, s * 0.98 + 3.2, 32)));
+    const yArg = s * 0.86 + 3.1; corpo = corpo.add(W.CrossSection.square([5.4, 4.4], true).translate([0, s * 0.86])).add(circ(4.2, 0, yArg, 48)).subtract(circ(2.1, 0, yArg, 36));
     const dentro = poly(P(pts)).offset(-1.0, 'Round');
     const d = [];
     // gola canelada

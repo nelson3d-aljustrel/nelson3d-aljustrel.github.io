@@ -139,3 +139,281 @@ dialog.drawer::backdrop{background:#1a1d2e99}
 .barraEnc .beMsg{flex-basis:100%;font-size:13px;font-weight:600;background:#ffffff1f;border-radius:8px;padding:6px 10px}.barraEnc .beMsg[hidden]{display:none}
 .barraEnc .beMsg.ok{background:#e9f8ee;color:#0a5d26}.barraEnc .beMsg.mau{background:#fdecec;color:#8a1b20}.barraEnc .beMsg button{margin-left:6px}
 .barraEnc{width:max-content;max-width:96vw}.barraEnc .bt{white-space:nowrap}.barraEnc .be{flex:none}
+
+
+/* ================= v4.0 — Identidade Nelson 3D, 3 áreas, swatches, carrinho editável e mobile ================= */
+:root{
+  --n3-creme:#FCE9D3;
+  --n3-creme-fundo:#FAF2E8;
+  --n3-cartao:#FFF9F2;
+  --n3-borda:#E4CFAF;
+  --n3-teal:#18656C;
+  --n3-teal-esc:#114B51;
+  --n3-ouro:#D6A258;
+  --n3-ouro-esc:#B3813C;
+  --n3-cobre:#E06026;
+  --n3-cast:#3C2617;
+  --n3-marinho:#1A1D2E;
+}
+
+html,body{max-width:100vw;overflow-x:hidden}
+html[data-modo=cliente],html[data-modo=cliente] body{
+  background:var(--n3-creme-fundo);
+  color:var(--n3-cast);
+  font-family:'Source Sans 3',system-ui,-apple-system,sans-serif;
+  height:auto;min-height:100vh;overflow-y:auto;
+}
+html:not([data-modo=cliente]) .soCliente{display:none!important}
+html[data-modo=cliente] .soLocal{display:none!important}
+
+/* Cabeçalho cliente + navegação 3 áreas */
+html[data-modo=cliente] header{
+  background:var(--n3-teal);color:#fff;border-bottom:3px solid var(--n3-ouro);
+  padding:10px 18px;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:40;
+}
+html[data-modo=cliente] .marcaLink{text-decoration:none;color:inherit;display:flex;align-items:center;gap:10px}
+html[data-modo=cliente] header .logoMarca{width:44px;height:44px;border-radius:50%;background:var(--n3-creme);padding:2px}
+html[data-modo=cliente] header .marcaTxt{display:flex;flex-direction:column;line-height:1.1}
+html[data-modo=cliente] header .marcaTxt b{font-family:'Montserrat',sans-serif;font-weight:800;font-size:19px;letter-spacing:.4px;color:var(--n3-creme)}
+html[data-modo=cliente] header .marcaTxt small{font-size:12px;color:#E8D8C3}
+.navCliente{display:flex;gap:6px;align-items:center;margin-left:auto}
+.navBtn{
+  background:#ffffff16;color:#FFF9F2;border:1.5px solid #ffffff38;border-radius:999px;
+  padding:7px 14px;font-weight:700;font-size:14px;cursor:pointer;transition:all .15s;
+}
+.navBtn:hover{background:#ffffff2a}
+.navBtn.ativo{background:var(--n3-ouro);color:var(--n3-cast);border-color:var(--n3-ouro)}
+.btnCarHeader{
+  background:var(--n3-cobre);color:#fff;border:none;border-radius:999px;
+  padding:8px 15px;font-weight:800;font-size:14px;cursor:pointer;white-space:nowrap;
+  box-shadow:0 2px 8px #00000028;
+}
+.btnCarHeader:hover{filter:brightness(1.06)}
+
+/* Faixa de confiança */
+.faixaConfianca{
+  background:var(--n3-creme);color:var(--n3-cast);border-bottom:1px solid var(--n3-borda);
+  padding:8px 18px;display:flex;flex-wrap:wrap;gap:10px 20px;justify-content:center;
+  font-size:13.5px;font-weight:600;text-align:center;
+}
+
+/* Áreas cliente */
+.areaCliente{max-width:1120px;margin:0 auto;padding:28px 18px 44px}
+.areaCliente[hidden]{display:none!important}
+html[data-modo=cliente] main[hidden]{display:none!important}
+
+/* Homepage */
+.heroN3{
+  display:grid;grid-template-columns:1.25fr .75fr;gap:28px;align-items:center;
+  background:var(--n3-cartao);border:1.5px solid var(--n3-borda);border-radius:20px;
+  padding:32px;box-shadow:0 6px 24px #3c261712;
+}
+.heroSelo{
+  display:inline-block;background:var(--n3-creme);color:var(--n3-teal);
+  border:1px solid var(--n3-ouro);border-radius:999px;padding:4px 12px;
+  font-size:12.5px;font-weight:700;margin-bottom:12px;
+}
+.heroTexto h1{
+  font-family:'Montserrat',sans-serif;font-weight:800;font-size:32px;line-height:1.18;
+  color:var(--n3-marinho);margin:0 0 12px;
+}
+.heroLead{font-size:16px;line-height:1.55;color:#523825;margin:0 0 22px}
+.heroAcoes{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+.heroBtn{padding:13px 22px;font-size:16px;font-weight:800;border-radius:12px;cursor:pointer;border:none;width:auto!important}
+.btnCobre{background:var(--n3-cobre);color:#fff;box-shadow:0 4px 14px #e0602638}
+.btnCobre:hover{filter:brightness(1.06)}
+.btnTeal{background:var(--n3-teal);color:#fff;border:none;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer}
+.btnTeal:hover{background:var(--n3-teal-esc)}
+.btnOuro{background:var(--n3-ouro);color:var(--n3-cast);border:1.5px solid var(--n3-ouro-esc);border-radius:10px;padding:11px 16px;font-weight:800;cursor:pointer}
+.btnOuro:hover{filter:brightness(1.04)}
+.heroMeta{display:flex;flex-wrap:wrap;gap:8px;font-size:13.5px;color:#624632}
+.heroLogoWrap{display:flex;justify-content:center;align-items:center}
+.heroLogo{width:min(240px,100%);height:auto;border-radius:50%;background:var(--n3-creme);padding:8px;border:3px solid var(--n3-ouro);box-shadow:0 8px 24px #3c26171a}
+
+/* 3 passos */
+.blocoPassos{margin-top:32px}
+.blocoPassos h2,.blocoGaleria h2,.prontosTopo h1{
+  font-family:'Montserrat',sans-serif;font-weight:800;color:var(--n3-teal);margin:0 0 14px;font-size:22px;
+}
+.passosGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.passoCard{
+  background:var(--n3-cartao);border:1.5px solid var(--n3-borda);border-radius:16px;
+  padding:20px;box-shadow:0 3px 12px #3c26170d;
+}
+.passoNum{
+  display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;
+  border-radius:50%;background:var(--n3-teal);color:var(--n3-creme);font-weight:800;font-size:15px;margin-bottom:8px;
+}
+.passoCard h3{margin:0 0 6px;font-size:16px;color:var(--n3-marinho)}
+.passoCard p{margin:0;font-size:14px;line-height:1.48;color:#573e2b}
+
+/* Espaço para fotos reais */
+.blocoGaleria{margin-top:32px}
+.blocoTopo{margin-bottom:14px}
+.galeriaSlots{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.fotoSlot{
+  background:var(--n3-creme);border:1.5px dashed var(--n3-ouro-esc);border-radius:16px;
+  min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:6px;padding:18px;text-align:center;color:var(--n3-cast);
+}
+.fotoSlot span{font-size:28px}
+.fotoSlot small{color:#785a3d}
+
+/* Área 3: Porta-chaves prontos */
+.prontosTopo{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.prontosGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
+.prontoCard{
+  background:var(--n3-cartao);border:1.5px solid var(--n3-borda);border-radius:16px;
+  overflow:hidden;display:flex;flex-direction:column;box-shadow:0 4px 14px #3c26170e;
+}
+.prontoImg{width:100%;height:220px;object-fit:contain;background:#FAF2E8}
+.prontoPlaceholder{
+  height:160px;background:var(--n3-creme);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:6px;color:#7d5e3f;border-bottom:1px solid var(--n3-borda);
+}
+.prontoPlaceholder span{font-size:34px}
+.prontoBody{padding:16px;display:flex;flex-direction:column;gap:10px;flex:1}
+.prontoBody h3{margin:0;font-family:'Montserrat',sans-serif;font-size:17px;color:var(--n3-marinho)}
+.prontoPreco{font-size:22px;font-weight:800;color:var(--n3-teal)}
+.prontoDesc{margin:0;font-size:14px;color:#573e2b;line-height:1.45}
+.prontoLbl{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
+.prontoCompra{display:flex;gap:8px;align-items:center;margin-top:auto;flex-wrap:wrap}
+.prontoCompra .prontoAdd{white-space:nowrap;min-width:150px}
+.prontoCompra .prontoQtd{width:64px}
+.prontoCompra .prontoAdd{flex:1;padding:10px 12px;font-size:14px}
+.prontoBreve{
+  background:var(--n3-creme);color:var(--n3-cast);border:1px solid var(--n3-ouro);
+  border-radius:10px;padding:8px 10px;font-size:13px;font-weight:600;
+}
+.prontoDisabled{margin-top:auto;opacity:.65;cursor:not-allowed}
+
+/* Configurador com paleta Nelson 3D descansada (sem branco agressivo) */
+html[data-modo=cliente] main{
+  background:var(--n3-creme-fundo);
+  height:auto;min-height:calc(100vh - 110px);
+}
+html[data-modo=cliente] #painel{
+  background:var(--n3-cartao);border-right:1.5px solid var(--n3-borda);color:var(--n3-cast);
+}
+html[data-modo=cliente] #painel section{border-bottom-color:var(--n3-borda)}
+html[data-modo=cliente] #topo{
+  background:var(--n3-creme);border-bottom:1px solid var(--n3-borda);color:var(--n3-cast);
+}
+html[data-modo=cliente] #canvas3d{background:var(--n3-creme-fundo);position:relative;min-height:420px}
+html[data-modo=cliente] .precobox{background:var(--n3-creme);border-color:var(--n3-ouro);color:var(--n3-cast)}
+html[data-modo=cliente] select,html[data-modo=cliente] input,html[data-modo=cliente] textarea{
+  background:#FFFDF9;border:1.5px solid var(--n3-borda);color:var(--n3-cast);
+}
+
+/* Loader 3D */
+.loader3d{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  background:#faf2e8dd;z-index:5;font-weight:700;color:var(--n3-teal);font-size:15px;
+}
+.loader3d[hidden]{display:none!important}
+
+/* Swatches de cor visíveis */
+.slot{display:flex;align-items:center;gap:8px;margin:6px 0}
+.swatch{
+  width:28px;height:28px;border-radius:8px;flex:none;display:inline-flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:12px;color:#fff;text-shadow:0 1px 2px #000a;
+  border:2px solid #3c261740;box-shadow:inset 0 0 0 1px #ffffff55;
+}
+.parte{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:5px 0}
+.parteNome{display:flex;align-items:center;gap:6px;font-size:13.5px}
+.miniSwatch{
+  width:14px;height:14px;border-radius:4px;display:inline-block;flex:none;
+  border:1px solid #3c261755;
+}
+
+/* Avisos técnicos curtos e tranquilos (sem laranja agressivo) */
+.avisos{
+  margin-top:8px;padding:8px 10px;border-radius:10px;font-size:12.5px;line-height:1.4;
+  background:#EBF4F4;color:var(--n3-teal-esc);border:1px solid #B7D7D9;
+}
+.avisos[hidden]{display:none!important}
+
+/* Banner de edição de item do carrinho */
+.editBanner{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  background:var(--n3-creme);border:1.5px solid var(--n3-ouro);border-radius:10px;
+  padding:8px 10px;margin-bottom:10px;font-weight:700;font-size:13.5px;color:var(--n3-teal-esc);
+}
+.editBanner[hidden]{display:none!important}
+
+/* Drawer carrinho — 3 passos e botão Editar */
+.drawerPassos{
+  display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;
+  background:var(--n3-creme);color:var(--n3-cast);padding:8px 12px;font-size:12.5px;
+  border-bottom:1px solid var(--n3-borda);
+}
+.ljAcoes{display:flex;gap:6px;justify-content:flex-end;margin-top:4px}
+.ljItem button.ed{
+  background:var(--n3-creme);color:var(--n3-teal-esc);border:1px solid var(--n3-ouro);
+  border-radius:7px;padding:4px 8px;font-size:12px;font-weight:700;cursor:pointer;
+}
+.ljItem button.ed:hover{background:var(--n3-ouro);color:var(--n3-cast)}
+
+/* Rodapé */
+.rodape{
+  background:var(--n3-marinho);color:var(--n3-creme);border-top:3px solid var(--n3-ouro);
+  padding:22px 18px;margin-top:24px;
+}
+.rodapeIn{max-width:1120px;margin:0 auto;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center}
+.rodapeMarca{display:flex;align-items:center;gap:12px}
+.rodapeMarca img{width:42px;height:42px;border-radius:50%;background:var(--n3-creme);padding:2px}
+.rodapeMarca div{display:flex;flex-direction:column}
+.rodapeMarca small{color:#D9C7B2;font-size:12.5px}
+.rodapeInfo{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:#F3E2CE}
+
+/* Botão flutuante WhatsApp */
+.btnWhatsapp{
+  position:fixed;right:18px;bottom:20px;z-index:50;
+  display:inline-flex;align-items:center;gap:8px;
+  background:#1F8E4E;color:#fff;text-decoration:none;font-weight:800;font-size:14px;
+  padding:11px 16px;border-radius:999px;box-shadow:0 6px 20px #00000033;
+  border:2px solid #ffffffcc;transition:transform .15s;
+}
+.btnWhatsapp:hover{transform:translateY(-2px);filter:brightness(1.06)}
+
+/* Barra fixa de telemóvel (só mobile em Personalizáveis) */
+.barraMobile{display:none}
+
+@media (max-width:860px){
+  .heroN3{grid-template-columns:1fr;padding:22px;text-align:center}
+  .heroAcoes,.heroMeta{justify-content:center}
+  .heroLogo{width:170px}
+  .passosGrid,.galeriaSlots{grid-template-columns:1fr}
+  html[data-modo=cliente] main{grid-template-columns:1fr;display:flex;flex-direction:column} html[data-modo=cliente] #vista{order:-1}
+  html[data-modo=cliente] #vista{min-height:340px;height:auto}
+  html[data-modo=cliente] #canvas3d{height:320px;min-height:300px}
+  html[data-modo=cliente] #painel{width:100%;max-width:100%;border-right:none;border-top:1.5px solid var(--n3-borda);padding-bottom:92px}
+  .navCliente{order:4;width:100%;justify-content:center;margin-left:0}
+  .navBtn{padding:6px 11px;font-size:13px}
+  .faixaConfianca{font-size:12px;padding:6px 10px;gap:6px 12px}
+  html[data-modo=cliente] .barraMobile:not([hidden]){
+    display:flex;position:fixed;left:0;right:0;bottom:0;z-index:55;
+    background:var(--n3-teal);color:#fff;border-top:2px solid var(--n3-ouro);
+    padding:10px 14px;align-items:center;justify-content:space-between;gap:12px;
+    box-shadow:0 -4px 18px #00000028;
+  }
+  .mobInfo{display:flex;flex-direction:column;line-height:1.15}
+  .mobInfo small{font-size:11px;color:#E8D8C3}
+  .mobInfo b{font-size:18px;color:var(--n3-creme)}
+  .mobBtn{padding:11px 16px;font-size:14.5px;white-space:nowrap}
+  /* Posicionar WhatsApp ACIMA da barra fixa em telemóvel para nunca colidir */
+  body[data-area="personalizaveis"] .btnWhatsapp{bottom:78px;right:12px;padding:9px 13px;font-size:13px}
+  body:not([data-area="personalizaveis"]) .btnWhatsapp{bottom:16px;right:12px;padding:9px 13px;font-size:13px}
+  .rodape{padding-bottom:84px}
+}
+
+.prontoNota{margin:0;font-size:13px;font-weight:700;color:var(--n3-ouro-esc)}
+.prontoWa{display:inline-flex;justify-content:center;text-decoration:none;margin-top:auto;padding:10px 12px;font-size:14px}
+.fotoSlot.fotoReal{padding:0;overflow:hidden;border-style:solid;min-height:0;background:#FAF2E8}
+.fotoSlot.fotoReal img{width:100%;height:210px;object-fit:contain;background:#FAF2E8;display:block}
+.fotoSlot.fotoReal figcaption{padding:10px 12px 14px;display:flex;flex-direction:column;gap:4px}
+
+.barraMobile[hidden]{display:none!important}
+
+.prontoPar{display:block;margin-top:2px;font-size:13px;font-weight:700;color:var(--n3-ouro-esc)}
+.prontoPromo{color:#1f7a45;font-weight:700}

@@ -44,8 +44,17 @@ export default {
     let pelo = aba.add(pompom).subtract(nome), gorro = corpoG.subtract(aba.add(pompom)).subtract(nome);
     let tudo = uniao([nome, gorro, pelo]);
     let base = tudo.offset(p.contorno, 'Round', 2, 64);
-    if (p.furo) { const bb = base.bounds(), yc = (nb.min[1] + nb.max[1]) / 2 - hN * 0.05; const xc = bb.min[0] - 2.2;
-      base = base.add(circ(5, xc, yc, 64)).add(W.CrossSection.square([5, 6], true).translate([xc + 2.6, yc])).subtract(circ(2.3, xc, yc, 48)); }
+    if (p.furo) {
+      const bb = base.bounds(), yc = (nb.min[1] + nb.max[1]) / 2 - hN * 0.05;
+      const faixaY = base.intersect(W.CrossSection.square([1e3, 6.0], true).translate([0, yc]));
+      const xEsq = faixaY.isEmpty() ? bb.min[0] : faixaY.bounds().min[0];
+      let xc = xEsq - 2.0;
+      for (let k = 0; k < 25; k++) {
+        if (circ(5, xc, yc, 64).intersect(base).area() >= 14) break;
+        xc += 0.5;
+      }
+      base = base.add(circ(5, xc, yc, 64)).add(W.CrossSection.square([6, 6.4], true).translate([xc + 3.0, yc])).subtract(circ(2.3, xc, yc, 48));
+    }
     base = base.offset(-0.6, 'Round', 2, 64).offset(0.6, 'Round', 2, 64);
     if (p.furo) { const bb = base.bounds(); }
     const ext = (cs, h, z = 0) => cs.isEmpty() ? null : cs.extrude(h).translate([0, 0, z]);

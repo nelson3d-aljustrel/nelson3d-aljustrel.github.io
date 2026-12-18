@@ -18,13 +18,13 @@ function b64urlEnc(txt) { const u8 = new TextEncoder().encode(txt); let s = ''; 
 function b64urlDec(t) { t = t.replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; const bin = atob(t); return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))); }
 function lerPedidoURL() { try { const p = new URLSearchParams(location.search).get('pedido'); if (!p) return null; const o = JSON.parse(b64urlDec(p)); return o && (o.m || (o.v === 2 && Array.isArray(o.itens) && o.itens.length)) ? o : null; } catch (e) { console.error('Pedido inválido', e); return 'erro'; } }
 const PEDIDO = lerPedidoURL();
-const st = { modelos: [], modelo: null, fontes: [], fontCache: {}, filamentos: [], maxCores: 4, versao: {}, imagem: null, res: null, params: {}, slots: [], partSlots: {}, fonte: null };
+const st = { modelos: [], modelo: null, fontes: [], fontCache: {}, filamentos: [], maxCores: 4, versao: {}, imagem: null, res: null, params: {}, slots: [], partSlots: {}, fonte: null, produtosProntos: [], areaAtual: CLIENTE ? 'inicio' : 'personalizaveis', editandoItemId: null, textoInicializado: false };
 let W, scene, camera, renderer, controls, grupo = null, grupoLimp = null, pivots = [], t0 = performance.now();
 
 async function json(u) { const r = await fetch(u + '?t=' + Date.now()); if (!r.ok) throw new Error('Falta ' + u); return r.json(); }
 
 async function init() {
-  setEstado('A carregar…');
+  setEstado('A carregar modelos…');
   st.versao = await json('version.json');
   $('versao').textContent = 'v' + st.versao.versao; $('dlgVersao').textContent = st.versao.versao + ' (' + st.versao.data + ')'; $('dlgNotas').textContent = st.versao.notas || '';
   const [fil, fon, idx] = await Promise.all([json('config/filamentos.json'), json('config/fontes.json'), json('models/index.json')]);
@@ -32,7 +32,10 @@ async function init() {
   st.fontes = fon.fontes; st.maxCores = idx.maxCores || 4; $('maxCores').textContent = st.maxCores;
   for (const f of idx.modelos) { try { const m = (await import('../models/' + f + '?v=' + st.versao.versao)).default; st.modelos.push(m); } catch (e) { console.error('Modelo com erro', f, e); } }
   if (CLIENTE) st.modelos = st.modelos.filter(m => !m.produto && m.entrada !== 'imagem'); // online: sem litofano nem logótipo por imagem
-  if (CLIENTE) { try { st.loja = await json('config/loja.json'); } catch (e) { st.loja = {}; } }
+  if (CLIENTE) {
+    try { st.loja = await json('config/loja.json'); } catch (e) { st.loja = {}; }
+    try { const pp = await json('config/produtos-prontos.json'); st.produtosProntos = Array.isArray(pp.produtos) ? pp.produtos : []; } catch (e) { st.produtosProntos = []; }
+  }
   W = await Module(); W.setup();
   { // 1.2.9: giratório, coluna e elos passam a «Só o topo» por omissão (base escura + letras por cima).
     // 1.2.8: altura das letras, espessuras e «altura da cor de cima» passam a ser as da referência do Nelson.
@@ -69,7 +72,7 @@ async function init() {
   $('nCores').innerHTML = Array.from({ length: st.maxCores }, (_, i) => `<option>${i + 1}</option>`).join('');
   st.slots = salvo.slots || ['silk-dourado', 'preto', 'branco', 'vermelho-cereja', 'verde-relva', 'amarelo', 'chocolate', 'silk-prateado'];
   $('nCores').value = String(Math.min(st.maxCores, salvo.nCores || 2));
-  $('limpeza').checked = CLIENTE ? false : salvo.limpeza !== false;
+  if ($('limpeza')) $('limpeza').checked = CLIENTE ? false : salvo.limpeza !== false;
   try { st.precos = await carregarPrecos(); } catch (e) { console.error('Preços', e); st.precos = null; }
   initThree();
   ligar(); ligarPrecos(); ligarCarrinho(); if (CLIENTE) ligarCliente();
@@ -99,7 +102,7 @@ async function escolherModelo(id, salvo = {}) {
   { const sm = $('secTexto').querySelector('label small'); if (sm) sm.textContent = m.ajudaTexto || (CLIENTE ? '(um nome por linha = um porta-chaves por nome)' : '(um por linha = vários porta-chaves no mesmo 3MF)'); $('texto').rows = m.linhasJuntas ? 5 : 2; }
   $('secTexto').hidden = !!m.semTexto; $('secFonte').hidden = !!m.semFonte; $('secImagem').hidden = m.entrada !== 'imagem';
   const P = !!m.produto; // 1.2.6: artigo de preço fixo (litofano) — sem peças geradas
-  $('secMedidas').hidden = P; $('secCores').hidden = P; $('grpExportar').hidden = P; $('topoBotoes').hidden = P; $('secProduto').hidden = !P;
+  $('secMedidas').hidden = P; $('secCores').hidden = P; if ($('grpExportar')) $('grpExportar').hidden = P; $('topoBotoes').hidden = P; $('secProduto').hidden = !P;
   $('canvas3d').hidden = P; $('vitrine').hidden = !P; $('info').hidden = P;
   if (P) { st.partSlots = {}; st.params = {}; await mostrarProduto(m); guardar(); return; }
   window.dispatchEvent(new Event('resize')); // o canvas pode ter estado escondido (artigo de preço fixo)
@@ -109,8 +112,22 @@ async function escolherModelo(id, salvo = {}) {
   const ps = (salvo.partSlotsPorModelo || {})[id];
   // 1.2.3: ignora cores por parte gravadas quando ficaram todas na Cor 1 (vinham de quando havia só 1 cor)
   if (ps && (salvo._pedido || !(nCores() > 1 && Object.values(ps).every(v => v === 1)))) Object.assign(st.partSlots, ps);
-  if (!m.semTexto) { const t = (salvo.textos || {})[id]; $('texto').value = t || m.textoPadrao || 'NELSON'; }
-  const fonte = (salvo.fontes || {})[id] || m.fontePadrao || 'Luckiest Guy'; $('fonte').value = fonte; st.fonte = fonte;
+  const forcar = !!(salvo._pedido || salvo._editar || !st.textoInicializado);
+  if (!m.semTexto) {
+    if (forcar) {
+      const t = (salvo.textos || {})[id];
+      $('texto').value = t || m.textoPadrao || 'NELSON';
+    } else if (!$('texto').value.trim()) {
+      $('texto').value = m.textoPadrao || 'NELSON';
+    }
+  }
+  if (forcar || !st.fonte) {
+    const fonte = (salvo.fontes || {})[id] || m.fontePadrao || 'Luckiest Guy';
+    $('fonte').value = fonte; st.fonte = fonte;
+  } else {
+    $('fonte').value = st.fonte;
+  }
+  st.textoInicializado = true;
   desenharParams(); desenharCores();
   await gerar();
 }
@@ -165,21 +182,32 @@ function corPorOmissao() {
   const n = nCores(); for (const p of st.modelo.partes) st.partSlots[p.id] = Math.min(p.slot, n);
   desenharCores(); recolorir(); guardar();
 }
+function rotuloParte(nome) {
+  if (!CLIENTE) return nome;
+  return String(nome || '')
+    .replace(/^Base das letras\s*\(.*?\)$/i, 'Cor da base das letras')
+    .replace(/^Letras$/i, 'Cor das letras')
+    .replace(/^Argola$/i, 'Cor da argola')
+    .replace(/^Base \(contorno\)$/i, 'Cor da base')
+    .replace(/^Elos$/i, 'Cor das ligações')
+    .replace(/^Nome \(em relevo\)$/i, 'Cor do nome');
+}
 function desenharCores() {
   const n = nCores(); const box = $('slots'); box.innerHTML = '';
   for (let s = 1; s <= n; s++) {
     const f = fil(st.slots[s - 1]);
     const d = document.createElement('div'); d.className = 'slot';
-    d.innerHTML = `<span class="n" style="background:${f.cor}">${s}</span><select>${st.filamentos.map(x => `<option value="${x.id}" ${x.id === f.id ? 'selected' : ''}>${x.nome}</option>`).join('')}</select>`;
+    d.innerHTML = `<span class="swatch" style="background:${f.cor}" title="${esc(f.nome)}">${s}</span><select aria-label="Cor ${s}">${st.filamentos.map(x => `<option value="${x.id}" ${x.id === f.id ? 'selected' : ''}>${CLIENTE ? nomeCurto(x.nome) : x.nome}</option>`).join('')}</select>`;
     d.querySelector('select').onchange = e => { st.slots[s - 1] = e.target.value; desenharCores(); recolorir(); guardar(); };
     box.appendChild(d);
   }
-  const pb = $('partesCor'); pb.innerHTML = '<label>Que cor vai em cada parte</label>';
+  const pb = $('partesCor'); pb.innerHTML = '<label>Cor de cada parte</label>';
   for (const p of (st.res?.partesDef || st.modelo.partes)) {
     if (st.partSlots[p.id] > n) st.partSlots[p.id] = n;
+    const fParte = fil(st.slots[(st.partSlots[p.id] || 1) - 1]);
     const d = document.createElement('div'); d.className = 'parte';
-    d.innerHTML = `<span>${p.nome}</span><select>${Array.from({ length: n }, (_, i) => `<option value="${i + 1}" ${st.partSlots[p.id] === i + 1 ? 'selected' : ''}>Cor ${i + 1}</option>`).join('')}</select>`;
-    d.querySelector('select').onchange = e => { st.partSlots[p.id] = +e.target.value; recolorir(); guardar(); };
+    d.innerHTML = `<span class="parteNome"><i class="miniSwatch" style="background:${fParte.cor}"></i>${esc(rotuloParte(p.nome))}</span><select>${Array.from({ length: n }, (_, i) => { const fi = fil(st.slots[i]); return `<option value="${i + 1}" ${st.partSlots[p.id] === i + 1 ? 'selected' : ''}>Cor ${i + 1} · ${nomeCurto(fi.nome)}</option>`; }).join('')}</select>`;
+    d.querySelector('select').onchange = e => { st.partSlots[p.id] = +e.target.value; desenharCores(); recolorir(); guardar(); };
     pb.appendChild(d);
   }
 }
@@ -208,9 +236,20 @@ async function gerar() {
       st.modelo.partes.forEach((p, i) => { st.partSlots[p.id] = Math.min(i + 1, nCores()); }); desenharCores(); }
     mostrar(st.res);
     const s = st.res.size; $('medidas').textContent = `${s[0].toFixed(1)} × ${s[1].toFixed(1)} × ${s[2].toFixed(1)} mm`;
-    $('avisos').textContent = (st.res.avisos || []).join(' ');
+    {
+      const raw = st.res.avisos || [];
+      const limpos = CLIENTE ? [...new Set(raw.map(a => {
+        if (/bico 0\.4|engrossadas|furo\(s\)/i.test(a)) return 'Ajustámos ligeiramente o traço das letras para a peça sair bem definida.';
+        if (/ligação|travessa|ponte|parte solta/i.test(a)) return 'Ajustámos automaticamente a ligação entre letras para a peça sair resistente.';
+        if (/Acentos/i.test(a)) return 'Este modelo usa letras maiúsculas sem acentos para maior resistência.';
+        return a;
+      }))] : raw;
+      $('avisos').textContent = limpos.join(' ');
+      $('avisos').hidden = !limpos.length;
+    }
+    if ($('loader3d')) $('loader3d').hidden = true;
     infoPainel();
-    setEstado(`Pronto (${st.res.ms} ms)`, 'ok'); guardar(); atualizarPreco();
+    setEstado(CLIENTE ? 'Pronto' : `Pronto (${st.res.ms} ms)`, 'ok'); guardar(); atualizarPreco();
   } catch (e) { console.error(e); setEstado('Erro: ' + e.message, 'mau'); }
 }
 
@@ -233,13 +272,23 @@ function initThree() {
   renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   el.appendChild(renderer.domElement);
-  scene = new THREE.Scene(); scene.background = new THREE.Color(0xeef0f5);
+  scene = new THREE.Scene(); scene.background = new THREE.Color(0xfaf2e8);
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
   camera = new THREE.PerspectiveCamera(32, 1, 0.5, 3000);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8890a0, 0.6));
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8890a0, 0.65));
   const d = new THREE.DirectionalLight(0xffffff, 1.6); d.position.set(-60, -90, 160); scene.add(d);
-  const grid = new THREE.GridHelper(400, 40, 0xc8ccd8, 0xdde0e8); grid.rotation.x = Math.PI / 2; grid.position.z = -0.01; grid.name = 'grelha'; scene.add(grid);
-  controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
+  const grid = new THREE.GridHelper(400, 40, 0xdccbb4, 0xede2d3); grid.rotation.x = Math.PI / 2; grid.position.z = -0.01; grid.name = 'grelha'; scene.add(grid);
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.rotateSpeed = 0.55;
+  controls.zoomSpeed = 0.75;
+  controls.panSpeed = 0.65;
+  controls.minDistance = 25;
+  controls.maxDistance = 420;
+  controls.maxPolarAngle = Math.PI * 0.88;
+  controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+  renderer.domElement.style.touchAction = 'none';
   camera.up.set(0, 0, 1);
   const resize = () => { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   window.addEventListener('resize', resize); resize();
@@ -256,7 +305,7 @@ function geo(m) {
   const ng = g.toNonIndexed(); ng.computeVertexNormals(); g.dispose(); return ng;
 }
 // 1.2.8: cilindro de limpeza do bico (Ø11, uma parte por faixa de cor, 15 mm à esquerda do nome) — ver core/geom.js
-const limpezaOn = () => $('limpeza').checked;
+const limpezaOn = () => !CLIENTE && !!$('limpeza')?.checked;
 function limpezaDe(r, m, partSlots, nomesC) {
   if (!limpezaOn() || !r) return null;
   const ps = partesParaExportar({ partes: r.partesDef || m.partes }, r, partSlots, nomesC);
@@ -286,6 +335,9 @@ function mostrar(res) {
     parent = holder;
   });
   mostrarLimpeza();
+  const articulado = res.pieces && res.pieces.length > 1;
+  if ($('lblAnimar')) $('lblAnimar').hidden = !articulado;
+  if (!articulado && $('animar')) $('animar').checked = false;
   const key = res.size.map(v => Math.round(v)).join('x') + st.modelo.id;
   if (key !== ultimoTamanho) { ultimoTamanho = key; vista('iso'); }
 }
@@ -303,7 +355,7 @@ function enquadrar(cam, tipo, aspect = cam.aspect) {
   const v = new THREE.Vector3(...dir).normalize().multiplyScalar(R * 1.05);
   cam.position.set(v.x, v.y, v.z + s[2] / 2); cam.up.set(0, 0, 1); cam.lookAt(0, 0, s[2] / 2);
 }
-function vista(t) { enquadrar(camera, t); controls.target.set(0, 0, (st.res ? st.res.size[2] : 0) / 2); controls.update(); }
+function vista(t) { const d = controls.enableDamping; controls.enableDamping = false; controls.update(); enquadrar(camera, t); controls.target.set(0, 0, (st.res ? st.res.size[2] : 0) / 2); controls.update(); controls.enableDamping = d; }
 
 export function renderPNG(w = 2400, h = 1600, fundo = 'branco', fmt = 'image/png', vistaR = 'iso') {
   const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
@@ -328,14 +380,14 @@ async function resultados() {
   return out;
 }
 const nomesCores = () => Object.fromEntries(Array.from({ length: nCores() }, (_, i) => [i + 1, fil(st.slots[i]).nome]));
-async function exportar3MF() {
+async function exportar3MF() { if (CLIENTE) return;
   const rs = await resultados(); const m = st.modelo;
   const itens = rs.map(r => ({ nome: `${r.texto} - ${m.nome}`, partes: partesParaExportar({ partes: r.partesDef || m.partes }, r, st.partSlots, nomesCores()), limpeza: limpezaDe(r, m, st.partSlots, nomesCores())?.partes }));
   const data = await build3MF(window.JSZip, itens, { titulo: rs.map(r => r.texto).join(', ') });
   const nome = `${nomeFicheiro(rs.length > 1 ? rs.length + '_nomes' : rs[0].texto)}_${m.id}.3mf`;
   baixar(nome, data, 'model/3mf'); setEstado('3MF exportado: ' + nome, 'ok'); return data;
 }
-async function exportarSTL(porParte) {
+async function exportarSTL(porParte) { if (CLIENTE) return;
   const rs = await resultados(); const m = st.modelo;
   if (!porParte) { const all = []; let dy = 0; for (const r of rs) { for (const k in r.partes) if (r.partes[k]) all.push(r.partes[k].translate([0, dy, 0])); for (const pt of limpezaDe(r, m, st.partSlots, nomesCores())?.partes || []) all.push(pt.manifold.translate([0, dy, 0])); dy -= r.size[1] + 5; }
     baixar(`${nomeFicheiro(rs[0].texto)}_${m.id}.stl`, buildSTL(all), 'model/stl'); return; }
@@ -372,6 +424,7 @@ function atualizarPreco() {
   const L = o.linhas.map(l => `<div class="l"><span>«${esc(l.nome)}» · ${euro(l.unit)} × ${l.qtd}</span><b>${euro(l.subtotal)}</b></div><div class="d">${l.detalhe}</div>`).join('');
   box.innerHTML = L + (o.desconto ? `<div class="l"><span>Desconto (${o.descontoTexto}) × ${o.grupos}</span><b>−${euro(o.desconto)}</b></div>` : '') +
     `<div class="l" style="margin-top:4px;border-top:1px solid #ecd3ab;padding-top:4px"><span><b>Total</b> (${o.unidades} un.)</span><span class="tot">${euro(o.total)}</span></div>`;
+  if ($('mobPreco')) $('mobPreco').textContent = euro(o.total);
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -547,14 +600,18 @@ function ligar() {
   $('btnNovaCor').onclick = () => { const nome = $('novaNome').value.trim(); if (!nome) return; const c = { id: 'extra-' + Date.now(), nome, cor: $('novaCor').value, silk: $('novaSilk').checked };
     const ex = JSON.parse(localStorage.getItem('pc3d.coresExtra') || '[]'); ex.push(c); localStorage.setItem('pc3d.coresExtra', JSON.stringify(ex)); st.filamentos.push(c); desenharCores(); $('novaNome').value = ''; setEstado('Cor guardada: ' + nome, 'ok'); };
   $('imagem').onchange = async e => { const f = e.target.files[0]; if (!f) return; setEstado('A vetorizar…'); try { const v = await vetorizarFicheiro(f, st.params.cores || 2); st.imagem = v; $('imgPreview').src = v.previewURL; await gerar(); } catch (err) { setEstado('Erro ao vetorizar: ' + err.message, 'mau'); } };
-  $('limpeza').onchange = () => { mostrarLimpeza(); guardar(); };
-  $('b3mf').onclick = () => exportar3MF().catch(e => setEstado('Erro: ' + e.message, 'mau'));
-  $('bstl').onclick = () => exportarSTL(false).catch(e => setEstado('Erro: ' + e.message, 'mau'));
-  $('bstlzip').onclick = () => exportarSTL(true).catch(e => setEstado('Erro: ' + e.message, 'mau'));
-  $('bpng').onclick = () => { const u = renderPNG(2400, 1600, $('fundo').value); fetch(u).then(r => r.blob()).then(b => baixar(`Render_${nomeFicheiro(nomes()[0] || 'logo')}_${st.modelo.id}.png`, b)); };
-  $('bpdf').onclick = () => exportarPDF().catch(e => setEstado('Erro PDF: ' + e.message, 'mau'));
-  $('vFrente').onclick = () => vista('frente'); $('vTopo').onclick = () => vista('topo'); $('vIso').onclick = () => vista('iso');
-  $('btnAtualizar').onclick = () => $('dlgAtualizar').showModal();
+  if ($('limpeza')) $('limpeza').onchange = () => { mostrarLimpeza(); guardar(); };
+  if ($('b3mf')) $('b3mf').onclick = () => exportar3MF().catch(e => setEstado('Erro: ' + e.message, 'mau'));
+  if ($('bstl')) $('bstl').onclick = () => exportarSTL(false).catch(e => setEstado('Erro: ' + e.message, 'mau'));
+  if ($('bstlzip')) $('bstlzip').onclick = () => exportarSTL(true).catch(e => setEstado('Erro: ' + e.message, 'mau'));
+  if ($('bpng')) $('bpng').onclick = () => { const u = renderPNG(2400, 1600, $('fundo').value); fetch(u).then(r => r.blob()).then(b => baixar(`Render_${nomeFicheiro(nomes()[0] || 'logo')}_${st.modelo.id}.png`, b)); };
+  if ($('bpdf')) $('bpdf').onclick = () => exportarPDF().catch(e => setEstado('Erro PDF: ' + e.message, 'mau'));
+  if ($('vFrente')) $('vFrente').onclick = () => vista('frente');
+  if ($('vTopo')) $('vTopo').onclick = () => vista('topo');
+  if ($('vIso')) $('vIso').onclick = () => vista('iso');
+  if ($('vRepor')) $('vRepor').onclick = () => vista('iso');
+  if ($('bCancelarEdit')) $('bCancelarEdit').onclick = () => { sairModoEdicao(); toast('Edição cancelada.'); };
+  if ($('btnAtualizar')) $('btnAtualizar').onclick = () => $('dlgAtualizar').showModal();
 }
 
 // ---------- Carrinho do cliente (v1.2) ----------
@@ -566,13 +623,85 @@ function guardarCarrinho() {
   catch (e) { toast('⚠️ O carrinho está cheio demais para guardar no browser: faz o checkout ou remove itens.'); return false; }
 }
 const coresTexto = (cores) => cores.map(c => `${c.nome}${c.partes?.length ? ' (' + c.partes.join(', ') + ')' : ''}`).join(' + ');
-const valorItem = (it) => it.linhas.reduce((a, l) => a + l.unit, 0) * it.qtd;
+const temPrecoPar = (it) => !!(it && typeof it.precoPar === 'number' && it.precoPar > 0 && it.linhas && it.linhas.length === 1);
+const valorItem = (it) => {
+  const unit = it.linhas.reduce((a, l) => a + l.unit, 0);
+  const q = Math.max(1, parseInt(it.qtd) || 1);
+  if (temPrecoPar(it)) return Math.round((Math.floor(q / 2) * it.precoPar + (q % 2) * unit) * 100) / 100;
+  return unit * it.qtd;
+};
+const notaPar = (it) => temPrecoPar(it) && Math.floor((parseInt(it.qtd) || 1) / 2) > 0 ? 'Promoção 2 por ' + euro(it.precoPar) + ' aplicada' : '';
 const unidadesItem = (it) => it.linhas.length * it.qtd;
 const tituloItem = (it) => ehProduto(it) ? (it.titulo || 'Litofano curvo (foto do cliente)') : it.nomes.length ? `«${it.nomes.join('», «')}»` : 'Logótipo';
 // 1.2.6: «porta-chaves» só quando o carrinho só tem porta-chaves; com o litofano passa a «artigo(s)»
 const soPortaChaves = () => !carrinho.some(ehProduto);
 const palavraUn = (n) => soPortaChaves() ? 'porta-chaves' : (n === 1 ? 'artigo' : 'artigos');
-const descItem = (it) => ehProduto(it) ? (it.incluiCurto || it.inclui || []).join(' · ') : coresTexto(it.cores);
+const descItem = (it) => it.pronto ? (it.variante ? 'Variante: ' + it.variante : 'Porta-chaves pronto') : (ehProduto(it) ? (it.incluiCurto || it.inclui || []).join(' · ') : coresTexto(it.cores));
+function sairModoEdicao() {
+  st.editandoItemId = null;
+  if ($('editBanner')) $('editBanner').hidden = true;
+  if ($('bAddLoja')) $('bAddLoja').textContent = '➕ Adicionar ao carrinho';
+  if ($('mobAdd')) $('mobAdd').textContent = '➕ Adicionar ao carrinho';
+  if ($('bAddCarrinho')) $('bAddCarrinho').textContent = '🛒 Adicionar ao carrinho';
+}
+async function editarItemCarrinho(i) {
+  const it = carrinho[i]; if (!it || it.produto || it.pronto) return;
+  if (!st.modelos.some(m => m.id === it.modeloId)) { toast('Este modelo já não está disponível.'); return; }
+  if ($('dlgLoja')?.open) $('dlgLoja').close();
+  if (CLIENTE) irParaArea('personalizaveis');
+  const padrao = ['silk-dourado', 'preto', 'branco', 'vermelho-cereja', 'verde-relva', 'amarelo', 'chocolate', 'silk-prateado'];
+  const s = Array.isArray(it.slots) ? it.slots : [];
+  st.slots = [...s, ...padrao.slice(s.length)];
+  $('nCores').value = String(Math.min(st.maxCores, +it.nCores || 2));
+  await escolherModelo(it.modeloId, {
+    _editar: true,
+    paramsPorModelo: { [it.modeloId]: it.params || {} },
+    partSlotsPorModelo: { [it.modeloId]: it.partSlots || {} },
+    textos: { [it.modeloId]: it.texto ?? (it.nomes || []).join('\n') },
+    fontes: { [it.modeloId]: it.fonte || '' },
+  });
+  $('qtd').value = String(Math.max(1, parseInt(it.qtd) || 1));
+  atualizarPreco();
+  st.editandoItemId = it.id;
+  if ($('editBanner')) $('editBanner').hidden = false;
+  if ($('bAddLoja')) $('bAddLoja').textContent = '💾 Guardar alterações';
+  if ($('mobAdd')) $('mobAdd').textContent = '💾 Guardar alterações';
+  if ($('bAddCarrinho')) $('bAddCarrinho').textContent = '💾 Guardar alterações';
+  toast('✏️ A editar item — altera o que quiseres e guarda.');
+}
+
+function variantesPronto(prod) {
+  const raw = Array.isArray(prod && prod.variantes) ? prod.variantes : [];
+  return raw.map(v => typeof v === 'string' ? { nome: v, foto: prod.foto || '' } : { nome: v.nome || '', foto: v.foto || prod.foto || '' }).filter(v => v.nome);
+}
+function fotoPronto(prod, variante) {
+  const v = variantesPronto(prod).find(x => x.nome === variante);
+  return (v && v.foto) || (prod && prod.foto) || '';
+}
+function adicionarProdutoPronto(prod, variante = '', qtd = 1) {
+  if (!prod || !prod.disponivel || !(typeof prod.preco === 'number' && prod.preco > 0)) {
+    toast('Este produto ainda não está disponível.');
+    return null;
+  }
+  const q = Math.max(1, parseInt(qtd) || 1);
+  const titulo = prod.nome + (variante ? ' — ' + variante : '');
+  const item = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    produto: true, pronto: true, produtoId: prod.id,
+    modeloId: 'pronto_' + prod.id, modeloNome: 'Porta-chaves pronto',
+    titulo, variante: variante || '', inclui: [], incluiCurto: [],
+    nomes: [], texto: '', fonte: null, params: {}, nCores: 0, slots: [], partSlots: {}, cores: [],
+    qtd: q, precoPar: (typeof prod.precoPar === 'number' && prod.precoPar > 0) ? +prod.precoPar : null, linhas: [{ nome: titulo, unit: +prod.preco, detalhe: variante || 'Pronto' }],
+    medidas: [], thumb: fotoPronto(prod, variante) || 'img/logo-nelson3d.png', imagem: null, criado: new Date().toISOString(),
+  };
+  const existente = carrinho.find(x => x.pronto && x.produtoId === item.produtoId && (x.variante || '') === (item.variante || ''));
+  if (existente) existente.qtd = Math.max(1, parseInt(existente.qtd) || 1) + q;
+  else carrinho.push(item);
+  if (!guardarCarrinho()) { if (existente) existente.qtd -= q; else carrinho.pop(); return null; }
+  desenharCarrinho(); atualizarLoja();
+  toast(`🛒 Adicionado: ${titulo} (×${q})`);
+  return item;
+}
 
 async function adicionarAoCarrinho() {
   const m = st.modelo;
@@ -591,6 +720,15 @@ async function adicionarAoCarrinho() {
     medidas: st.res.size.map(v => +v.toFixed(1)), thumb: renderPNG(640, 400, 'branco', 'image/jpeg'),
     imagem: m.entrada === 'imagem' && st.imagem ? { camadas: st.imagem.camadas } : null, criado: new Date().toISOString(),
   };
+  if (st.editandoItemId) {
+    const idx = carrinho.findIndex(x => x.id === st.editandoItemId);
+    if (idx >= 0) { item.id = st.editandoItemId; carrinho[idx] = item; }
+    else carrinho.push(item);
+    sairModoEdicao();
+    if (!guardarCarrinho()) return null;
+    desenharCarrinho(); toast(`✅ Alterações guardadas: ${tituloItem(item)}`);
+    return item;
+  }
   carrinho.push(item);
   if (!guardarCarrinho()) { carrinho.pop(); return null; }
   desenharCarrinho(); toast(`🛒 Adicionado: ${tituloItem(item)} (${carrinho.length} no carrinho)`);
@@ -627,7 +765,7 @@ function desenharCarrinho() {
   if (!carrinho.length) { box.innerHTML = '<p class="desc">Ainda vazio. Escolhe um modelo ou artigo e carrega em «Adicionar ao carrinho».</p>'; $('carTotal').hidden = true; return; }
   box.innerHTML = carrinho.map((it, i) => `<div class="caritem" data-i="${i}"><img src="${it.thumb}" alt="">
     <div><div class="t">${i + 1}. ${esc(tituloItem(it))}</div><div class="d">${esc(it.modeloNome)}${it.fonte ? ' · ' + esc(it.fonte) : ''}</div><div class="d">${esc(descItem(it))}</div>
-      <div class="d">${it.linhas.length > 1 ? it.linhas.length + ' nomes · ' : ''}${euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length)} / un.</div></div>
+      <div class="d">${it.linhas.length > 1 ? it.linhas.length + ' nomes · ' : ''}${euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length)} / un.</div>${notaPar(it) ? '<div class="d prontoPromo">' + esc(notaPar(it)) + '</div>' : ''}</div>
     <div><div class="q"><input type="number" min="1" step="1" value="${it.qtd}" title="Quantidade"><button title="Remover" data-rm="${i}">✖</button></div><div class="v">${euro(valorItem(it))}</div></div></div>`).join('');
   box.querySelectorAll('.caritem').forEach(el => {
     const i = +el.dataset.i;
@@ -649,7 +787,7 @@ function textoCarrinho() {
     if (ehProduto(it)) { L.push(`${i + 1}) 🖼️ ${tituloItem(it)} — com base Nelson 3D e vela LED`); L.push(`    ✅ Inclui: ${(it.inclui || []).join('; ')}`); }
     else { L.push(`${i + 1}) 🔑 ${it.modeloNome} — ${tituloItem(it)}${it.fonte ? ` (letra ${it.fonte})` : ''}`);
     L.push(`    🎨 ${coresTexto(it.cores)}`); }
-    L.push(`    📦 ${unidadesItem(it)} × ${euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length)} = ${euro(valorItem(it))}`);
+    L.push(`    📦 ${unidadesItem(it)} × ${euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length)} = ${euro(valorItem(it))}` + (notaPar(it) ? ' (' + notaPar(it) + ')' : ''));
   });
   L.push('');
   if (t.desconto) L.push(`🎁 Desconto (${t.descontoTexto}): −${euro(t.desconto)}`);
@@ -830,11 +968,9 @@ function resumoPedido() {
 // ---------- 2.0.0: loja online (carrinho + checkout + Google Apps Script) ----------
 const PAGAMENTOS = { mbway: '📱 MB WAY', transferencia: '🏦 Transferência Bancária (IBAN / NIB)' };
 const ENTREGAS_PADRAO = [
-  { id: 'mao', nome: 'Entrega em mão (Aljustrel)', portes: 0, ctt: false },
-  { id: 'ctt_normal', nome: 'CTT Correio Normal (sem rastreio)', portes: 2.0, ctt: true },
-  { id: 'ctt_azul', nome: 'CTT Correio Azul (rápido, sem rastreio)', portes: 2.5, ctt: true },
-  { id: 'ctt_registado_simples', nome: 'CTT Correio Registado Simples (c/ rastreio)', portes: 4.5, ctt: true },
-  { id: 'ctt_registado', nome: 'CTT Correio Registado (c/ rastreio e assinatura)', portes: 5.0, ctt: true },
+  { id: 'mao', nome: 'Levantamento no Café Aliança (centro de Aljustrel) ou local a combinar', portes: 0, ctt: false },
+  { id: 'ctt_normal', nome: 'CTT Correio Normal', portes: 2.0, ctt: true },
+  { id: 'ctt_registado', nome: 'CTT Correio Registado (c/ rastreio)', portes: 5.0, ctt: true },
 ];
 const entregas = () => (st.loja && Array.isArray(st.loja.entregas) && st.loja.entregas.length) ? st.loja.entregas : ENTREGAS_PADRAO;
 const RE_CP = /^\d{4}-\d{3}$/, RE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -852,13 +988,15 @@ function atualizarLoja() {
 function desenharItensLoja() {
   const box = $('ljItens');
   if (!carrinho.length) { box.innerHTML = '<p class="ljVazio">O teu carrinho está vazio. Configura um porta-chaves e carrega em «➕ Adicionar ao carrinho».</p>'; $('ljTotais').innerHTML = ''; return; }
-  box.innerHTML = carrinho.map((it, i) => `<div class="ljItem" data-i="${i}"><img src="${it.thumb}" alt="">
-    <div class="ljInfo"><div class="t">${esc(tituloItem(it))}</div><div class="d">${esc(it.modeloNome)}${it.fonte ? ' · ' + esc(it.fonte) : ''}</div><div class="d">🎨 ${esc(descItem(it))}</div>
-      <div class="d">${it.linhas.length > 1 ? it.linhas.length + ' nomes · ' : ''}${euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length)} / un.</div></div>
+  box.innerHTML = carrinho.map((it, i) => `<div class="ljItem" data-i="${i}"><img src="${it.thumb || 'img/logo-nelson3d.png'}" alt="">
+    <div class="ljInfo"><div class="t">${esc(tituloItem(it))}</div><div class="d">${esc(it.modeloNome)}${it.fonte ? ' · ' + esc(it.fonte) : ''}</div><div class="d">${it.pronto ? '🔑 ' : '🎨 '}${esc(descItem(it))}</div>
+      <div class="d">${it.linhas.length > 1 ? it.linhas.length + ' nomes · ' : ''}${euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length)} / un.</div>${notaPar(it) ? '<div class="d prontoPromo">' + esc(notaPar(it)) + '</div>' : ''}</div>
     <div class="ljQ"><div class="qbox"><button type="button" data-a="-" aria-label="Menos">−</button><span>${it.qtd}</span><button type="button" data-a="+" aria-label="Mais">+</button></div>
-      <b>${euro(valorItem(it))}</b><button type="button" class="rm" data-a="x" title="Remover">🗑 Remover</button></div></div>`).join('');
+      <b>${euro(valorItem(it))}</b>
+      <div class="ljAcoes">${(!it.pronto && !it.produto) ? '<button type="button" class="ed" data-a="ed" title="Editar">✏️ Editar</button>' : ''}<button type="button" class="rm" data-a="x" title="Remover">🗑 Remover</button></div></div></div>`).join('');
   box.querySelectorAll('.ljItem').forEach(el => el.querySelectorAll('button').forEach(b => b.onclick = () => {
     const i = +el.dataset.i, a = b.dataset.a;
+    if (a === 'ed') { editarItemCarrinho(i); return; }
     if (a === 'x') carrinho.splice(i, 1); else carrinho[i].qtd = Math.max(1, carrinho[i].qtd + (a === '+' ? 1 : -1));
     guardarCarrinho(); desenharCarrinho();
   }));
@@ -867,7 +1005,7 @@ function desenharItensLoja() {
 function desenharTotaisLoja() {
   if (!carrinho.length) return;
   const t = totaisLoja(), e = entregaSel();
-  $('ljTotais').innerHTML = `<div class="l"><span>Porta-chaves (${t.unidades} un.)</span><b>${euro(t.subtotal)}</b></div>` +
+  $('ljTotais').innerHTML = `<div class="l"><span>Artigos (${t.unidades} un.)</span><b>${euro(t.subtotal)}</b></div>` +
     (t.desconto ? `<div class="l desc2"><span>Desconto (${esc(t.descontoTexto)}) × ${t.grupos}</span><b>−${euro(t.desconto)}</b></div>` : '') +
     `<div class="l"><span>Portes${e ? ' · ' + esc(e.nome) : ' (escolhe a entrega)'}</span><b>${euro(t.portes)}</b></div>` +
     `<div class="l total"><span>Total</span><span class="tot">${euro(t.total)}</span></div>`;
@@ -923,7 +1061,7 @@ async function payloadLoja(d) {
 }
 function textoEncomendaLoja() {
   const d = dadosFormLoja(), t = totaisLoja(), L = ['Encomenda Nelson 3D', ''];
-  carrinho.forEach((it, i) => L.push(`${i + 1}) ${it.modeloNome} — ${tituloItem(it)}${it.fonte ? ' (letra ' + it.fonte + ')' : ''}`, `   Cores: ${coresTexto(it.cores)}`, `   ${unidadesItem(it)} un. = ${euro(valorItem(it))}`));
+  carrinho.forEach((it, i) => L.push(`${i + 1}) ${it.modeloNome} — ${tituloItem(it)}${it.fonte ? ' (letra ' + it.fonte + ')' : ''}`, `   Cores: ${coresTexto(it.cores)}`, `   ${unidadesItem(it)} un. = ${euro(valorItem(it))}` + (notaPar(it) ? ' (' + notaPar(it) + ')' : '')));
   L.push('', `Porta-chaves: ${euro(t.subtotal)}`); if (t.desconto) L.push(`Desconto: −${euro(t.desconto)}`);
   L.push(`Entrega: ${d.entrega ? d.entrega.nome : '—'} (${euro(t.portes)})`, `TOTAL: ${euro(t.total)}`, '');
   if (d.morada) L.push('Morada de envio:', d.morada.destinatario, d.morada.morada, `${d.morada.codigoPostal} ${d.morada.localidade}`, '');
@@ -960,10 +1098,88 @@ function mostrarFeito(j, d) {
   $('lojaForm').hidden = true; $('ljFeito').hidden = false; $('dlgLoja').scrollTop = 0;
   carrinho = []; guardarCarrinho(); desenharCarrinho();
 }
+function irParaArea(area) {
+  if (!CLIENTE) return;
+  const alvo = ['inicio', 'personalizaveis', 'prontos'].includes(area) ? area : 'inicio';
+  st.areaAtual = alvo;
+  document.body.dataset.area = alvo;
+  const mapa = { inicio: $('secInicio'), personalizaveis: $('secPersonalizaveis'), prontos: $('secProntos') };
+  for (const [k, el] of Object.entries(mapa)) if (el) el.hidden = (k !== alvo);
+  document.querySelectorAll('.navBtn[data-area]').forEach(b => b.classList.toggle('ativo', b.dataset.area === alvo));
+  if ($('barraMobile')) $('barraMobile').hidden = (alvo !== 'personalizaveis');
+  if (alvo === 'personalizaveis') {
+    requestAnimationFrame(() => { window.dispatchEvent(new Event('resize')); if (st.res) vista('iso'); });
+  }
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function desenharProntos() {
+  const grid = $('prontosGrid'); if (!grid) return;
+  const lista = st.produtosProntos || [];
+  if (!lista.length) {
+    grid.innerHTML = '<p class="desc">Em breve teremos porta-chaves prontos disponíveis.</p>';
+    return;
+  }
+  const waBase = 'https://wa.me/351960045962?text=';
+  grid.innerHTML = lista.map((prod, idx) => {
+    const ativo = !!(prod.disponivel && typeof prod.preco === 'number' && prod.preco > 0);
+    const vars = variantesPronto(prod);
+    const foto = prod.foto || (vars[0] && vars[0].foto) || '';
+    const fotoHtml = foto
+      ? `<img src="${esc(foto)}" alt="${esc(prod.nome)}" class="prontoImg">`
+      : `<div class="prontoPlaceholder"><span>🔑</span><small>Foto em breve</small></div>`;
+    const nota = prod.nota ? `<p class="prontoNota">${esc(prod.nota)}</p>` : '';
+    const desc = prod.descricao ? `<p class="prontoDesc">${esc(prod.descricao)}</p>` : '';
+    const opcoes = vars.length
+      ? `<label class="prontoLbl">Versão <select class="prontoVar" required>
+           <option value="">Escolhe a versão</option>
+           ${vars.map(v => `<option value="${esc(v.nome)}" data-foto="${esc(v.foto)}">${esc(v.nome)}</option>`).join('')}
+         </select></label>`
+      : '';
+    const bodyHtml = ativo
+      ? `<div class="prontoPreco">${euro(prod.preco)}${(typeof prod.precoPar === 'number' && prod.precoPar > 0) ? '<small class="prontoPar">2 unidades por ' + euro(prod.precoPar) + '</small>' : ''}</div>
+         ${desc}${nota}${opcoes}
+         <div class="prontoCompra">
+           <input type="number" class="prontoQtd num" min="1" step="1" value="1" aria-label="Quantidade">
+           <button type="button" class="btnOuro prontoAdd" data-idx="${idx}">➕ Adicionar ao carrinho</button>
+         </div>`
+      : `${desc}
+         <div class="prontoBreve">${esc(prod.estadoTexto || 'Sob consulta')}</div>
+         <a class="btnTeal prontoWa" href="${waBase + encodeURIComponent('Olá Nelson, vi o site da Nelson 3D e queria saber o preço de ' + prod.nome + '.')}" target="_blank" rel="noopener noreferrer">Pedir informação por WhatsApp</a>`;
+    return `<article class="prontoCard ${ativo ? 'ativo' : 'breve'}" data-id="${esc(prod.id)}">${fotoHtml}<div class="prontoBody"><h3>${esc(prod.nome)}</h3>${bodyHtml}</div></article>`;
+  }).join('');
+  grid.querySelectorAll('.prontoVar').forEach(sel => {
+    sel.onchange = () => {
+      const card = sel.closest('.prontoCard');
+      const img = card && card.querySelector('.prontoImg');
+      const opt = sel.selectedOptions[0];
+      const foto = opt && opt.dataset.foto;
+      if (img && foto) img.src = foto;
+    };
+  });
+  grid.querySelectorAll('.prontoAdd').forEach(btn => {
+    btn.onclick = () => {
+      const card = btn.closest('.prontoCard');
+      const prod = lista[+btn.dataset.idx];
+      const sel = card.querySelector('.prontoVar');
+      const variante = sel ? sel.value : '';
+      if (sel && !variante) { toast('Escolhe a versão antes de adicionar ao carrinho.'); sel.focus(); return; }
+      const qtd = Math.max(1, parseInt(card.querySelector('.prontoQtd')?.value) || 1);
+      adicionarProdutoPronto(prod, variante, qtd);
+    };
+  });
+}
 function ligarCliente() {
-  document.title = (st.loja && st.loja.titulo) || 'Nelson 3D — Porta-chaves personalizados';
-  $('bAddLoja').onclick = () => adicionarAoCarrinho().then(it => { if (it) atualizarLoja(); }).catch(e => toast('Erro: ' + e.message));
+  document.title = (st.loja && st.loja.titulo) || 'Nelson 3D — Porta-chaves personalizados · Aljustrel';
+  const addClick = () => adicionarAoCarrinho().then(it => { if (it) atualizarLoja(); }).catch(e => toast('Erro: ' + e.message));
+  $('bAddLoja').onclick = addClick;
+  if ($('mobAdd')) $('mobAdd').onclick = addClick;
   ['bVerCarrinho', 'bCarHeader', 'fabCarrinho'].forEach(id => $(id) && ($(id).onclick = abrirLoja));
+  document.querySelectorAll('.navBtn[data-area]').forEach(b => b.onclick = () => irParaArea(b.dataset.area));
+  document.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => irParaArea(b.dataset.ir));
+  if ($('logoNav')) $('logoNav').onclick = (e) => { e.preventDefault(); irParaArea('inicio'); };
+  desenharProntos();
+  irParaArea(location.hash === '#personalizaveis' ? 'personalizaveis' : location.hash === '#prontos' ? 'prontos' : 'inicio');
   $('ljFechar').onclick = () => $('dlgLoja').close(); $('ljFechar2').onclick = () => $('dlgLoja').close(); $('ljContinuar').onclick = () => $('dlgLoja').close();
   $('lojaForm').onsubmit = enviarLoja;
   $('ljCopiar').onclick = async () => toast(await copiar(textoEncomendaLoja()) ? '📋 Resumo copiado — cola-o na mensagem' : 'Não consegui copiar. Seleciona e copia à mão.');
@@ -1005,7 +1221,7 @@ function barraEncomenda(P) {
 }
 
 // API para testes automáticos
-window.PC3D = { st, CLIENTE, criarPastaEncomenda, pdfEncomendaMarca, estadoEncomendaOnline, PEDIDO, carregarItemPedido, totaisLoja, textoEncomendaLoja, validarLoja, abrirLoja, pedidoAtual, linkPedido, b64urlEnc, b64urlDec, resumoPedido, exportarPDFProduto, mostrarProduto, get W() { return W; }, setPose: (a) => { st.pose = a; animar(); }, setParam: (k, v) => { st.params[k] = v; }, gerar, escolherModelo, renderPNG, exportar3MF, exportarPDF, recolorir, orcamento, textoProposta, copiarProposta, partilharProposta, atualizarPreco, gravarPrecos: () => gravarPrecos(st.precos.cfg), lerTabelaPrecos, desenharTabelaPrecos, desenharCores, setSlots: (a) => { st.slots = a; desenharCores(); recolorir(); }, setTexto: (t) => { $('texto').value = t; }, setFonte: (f) => { st.fonte = f; $('fonte').value = f; }, setNCores: (n) => { $('nCores').value = String(n); corPorOmissao(); }, setPartSlot: (p, s) => { st.partSlots[p] = s; recolorir(); }, adicionarAoCarrinho, get carrinho() { return carrinho; }, totalCarrinho, textoCarrinho, pdfCarrinho, checkout, limparCarrinho, desenharCarrinho, pronto: false };
+window.PC3D = { irParaArea, setProdutosProntos: (arr) => { st.produtosProntos = Array.isArray(arr) ? arr : []; desenharProntos(); }, editarItemCarrinho, get controls() { return controls; }, get camera() { return camera; }, get grupoLimp() { return grupoLimp; }, st, CLIENTE, criarPastaEncomenda, pdfEncomendaMarca, estadoEncomendaOnline, PEDIDO, carregarItemPedido, totaisLoja, textoEncomendaLoja, validarLoja, abrirLoja, pedidoAtual, linkPedido, b64urlEnc, b64urlDec, resumoPedido, exportarPDFProduto, mostrarProduto, get W() { return W; }, setPose: (a) => { st.pose = a; animar(); }, setParam: (k, v) => { st.params[k] = v; }, gerar, escolherModelo, renderPNG, exportar3MF, exportarPDF, recolorir, orcamento, textoProposta, copiarProposta, partilharProposta, atualizarPreco, gravarPrecos: () => gravarPrecos(st.precos.cfg), lerTabelaPrecos, desenharTabelaPrecos, desenharCores, setSlots: (a) => { st.slots = a; desenharCores(); recolorir(); }, setTexto: (t) => { $('texto').value = t; }, setFonte: (f) => { st.fonte = f; $('fonte').value = f; }, setNCores: (n) => { $('nCores').value = String(n); corPorOmissao(); }, setPartSlot: (p, s) => { st.partSlots[p] = s; recolorir(); }, adicionarAoCarrinho, get carrinho() { return carrinho; }, totalCarrinho, textoCarrinho, pdfCarrinho, checkout, limparCarrinho, desenharCarrinho, pronto: false };
 init().then(() => { window.PC3D.pronto = true; }).catch(e => { console.error(e); setEstado('Erro ao iniciar: ' + e.message, 'mau'); });
 
 // ---------- 2.1.0: 1 clique «Criar pasta da encomenda» (Documentos\Encomendas Nelson 3D\<ID>_<Cliente>) ----------
