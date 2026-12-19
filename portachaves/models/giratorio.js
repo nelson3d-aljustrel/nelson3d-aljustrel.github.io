@@ -166,7 +166,7 @@ export default {
       'Chanfro do topo': p.chanfro !== false ? '0.48 mm a 45°' : 'não',
     };
     if (gap < 0.35) avisos.push('Espaço entre letras abaixo de 0,35 mm: as letras podem colar.');
-    if (ajB.engr || ajB.furos) avisos.push(`Letras ajustadas ao bico 0.4${ajB.engr ? ` (engrossadas ${ajB.engr.toFixed(1)} mm)` : ''}${ajB.furos ? ` (${ajB.furos} furo(s) alargado(s))` : ''}.`);
+    if (ajB.engr || ajB.furos) avisos.push(`Letras ajustadas ao bico 0.4${ajB.engr ? ` (engrossadas ${ajB.engr.toFixed(2)} mm)` : ''}${ajB.furos ? ` (${ajB.furos} furo(s) alargado(s))` : ''}.`);
     const zCor = p.modoCor === 'topo' ? Zc(T - Math.min(p.topoAlt, T - 1)) : undefined;
     return { pieces, info, avisos, texto: chars.join(''), zCor };
   },

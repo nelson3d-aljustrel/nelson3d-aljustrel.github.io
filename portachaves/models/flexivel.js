@@ -111,7 +111,7 @@ export default {
       }
       pieces.push({ nome: L[i].ch, partes: { letras, letrasBase, barra, argola }, junta: i > 0 ? { pivo: [piv[i - 1], yc, 0], eixo: [0, 0, 1] } : null });
     }
-    if (ajB.engr || ajB.furos) avisos.push(`Letras ajustadas ao bico 0.4${ajB.engr ? ` (engrossadas ${ajB.engr.toFixed(1)} mm)` : ''}${ajB.furos ? ` (${ajB.furos} furo(s) alargado(s))` : ''}.`);
+    if (ajB.engr || ajB.furos) avisos.push(`Letras ajustadas ao bico 0.4${ajB.engr ? ` (engrossadas ${ajB.engr.toFixed(2)} mm)` : ''}${ajB.furos ? ` (${ajB.furos} furo(s) alargado(s))` : ''}.`);
     return {
       pieces, avisos, texto: L.map(l => l.ch).join(''), zCor: p.modoCor === 'topo' ? camadaZ(T - Math.min(p.topoAlt, T - 1)) : undefined,
       info: { 'Pino (barril)': `Ø${(2 * rp).toFixed(1)}–${(2 * (rp + bulge)).toFixed(1)} mm`, 'Folga das dobradiças': `${clr.toFixed(2)} mm`, 'Ângulo por junta': `±${angulo}°` },

@@ -134,11 +134,12 @@ export function afinarParaBico(W, cs, minTraco = 1.2, minFuro = 1.0) {
   const r = minTraco / 2, aTot = cs.area();
   const fino = (c) => c.subtract(c.offset(-r, 'Miter', 10).offset(r, 'Miter', 10)).area();
   let out = cs, engr = 0;
-  // v3.0: só os traços finos engrossam (antes a letra INTEIRA engordava 0,1–0,3 mm, o que deformava as letras pequenas)
-  if (fino(cs) > aTot * 0.01) {
-    for (const e of [0.1, 0.2, 0.3]) {
-      const finos = cs.subtract(cs.offset(-r, 'Miter', 10).offset(r, 'Miter', 10));
-      const c = cs.add(finos.offset(e, 'Round').intersect(cs.offset(e, 'Round'))); out = c; engr = e; if (fino(c) <= c.area() * 0.01) break; }
+  // v4.0.1: offset uniforme pequeno. O método seletivo anterior (só traços finos)
+  // criava bordas recortadas nas fontes cursivas e quase não ganhava printabilidade.
+  if (fino(cs) > aTot * 0.0125) {
+    for (const e of [0.1, 0.15, 0.2]) {
+      const c = cs.offset(e, 'Round', 2, 64);
+      out = c; engr = e; if (fino(c) <= c.area() * 0.0125) break; }
   }
   // furos estreitos: alargar até minFuro
   const outer = out.toPolygons().filter(p => areaPoly(p) > 0);

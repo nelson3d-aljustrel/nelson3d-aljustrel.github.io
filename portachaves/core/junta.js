@@ -167,6 +167,6 @@ export function construirRedondo(ctx, textoBruto, p, { layout = 'linha', maxChar
     'Espaço entre letras': gap.toFixed(2) + ' mm',
     'Chanfro do topo': p.chanfro !== false ? JUNTA.chanfro.toFixed(2) + ' mm a 45°' : 'não',
   };
-  if (ajB.engr || ajB.furos) avisos.push('Letras ajustadas ao bico 0.4' + (ajB.engr ? ' (engrossadas ' + ajB.engr.toFixed(1) + ' mm)' : '') + (ajB.furos ? ' (' + ajB.furos + ' furo(s) alargado(s))' : '') + '.');
+  if (ajB.engr || ajB.furos) avisos.push('Letras ajustadas ao bico 0.4' + (ajB.engr ? ' (engrossadas ' + ajB.engr.toFixed(2) + ' mm)' : '') + (ajB.furos ? ' (' + ajB.furos + ' furo(s) alargado(s))' : '') + '.');
   return { pieces, info, avisos, texto: chars.join(''), zCor, zR };
 }

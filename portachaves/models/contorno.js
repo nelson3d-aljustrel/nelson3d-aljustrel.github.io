@@ -47,7 +47,7 @@ export default {
     if (!txt) throw new Error('A fonte não tem estas letras.');
     // alturas alinhadas às camadas (0,2 + 0,16·n): a troca de cor cai mesmo numa fronteira de camada
     p = { ...p, base: camadaZ(p.base) }; p.relevo = camadaZ(p.base + p.relevo) - p.base;
-    if (ajB.engr || ajB.furos) avisos.push(`Letras ajustadas ao bico 0.4${ajB.engr ? ` (engrossadas ${ajB.engr.toFixed(1)} mm)` : ''}${ajB.furos ? ` (${ajB.furos} furo(s) alargado(s))` : ''}.`);
+    if (ajB.engr || ajB.furos) avisos.push(`Letras ajustadas ao bico 0.4${ajB.engr ? ` (engrossadas ${ajB.engr.toFixed(2)} mm)` : ''}${ajB.furos ? ` (${ajB.furos} furo(s) alargado(s))` : ''}.`);
     let base = txt.offset(p.contorno, 'Round', 2, 48).offset(0.8, 'Round').offset(-0.8, 'Round');
     // base sempre cheia por fora; os buracos das letras furam-se no fim (v1.1.1)
     {
