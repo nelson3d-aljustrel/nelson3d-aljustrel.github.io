@@ -122,7 +122,7 @@
       "disponivel": true,
       "preco": 17.9,
       "foto": "assets/produtos/suporte-dual-ps5-modelo2.jpg",
-      "descricao": "Suporte para dois comandos PS5, impresso por encomenda na cor escolhida, com o teu nome personalizado incluído (sem nome: 14,90 €, pede por WhatsApp). Imagens em render 3D com “Nelson3D” como exemplo.",
+      "descricao": "Suporte para dois comandos PS5, impresso por encomenda na cor escolhida, com o teu nome personalizado incluído. Imagens em render 3D com “Nelson3D” como exemplo.",
       "nota": "Nome personalizado incluído",
       "estadoTexto": "",
       "variantes": [
@@ -138,7 +138,9 @@
           "nome": "Modelo 3",
           "foto": "assets/produtos/suporte-dual-ps5-modelo3.jpg"
         }
-      ]
+      ],
+      "personalizavelNome": true,
+      "precoSemNome": 14.9
     },
     {
       "id": "suporte-dual-ps4",
@@ -146,7 +148,7 @@
       "disponivel": true,
       "preco": 17.9,
       "foto": "assets/produtos/suporte-dual-ps4-modelo1.jpg",
-      "descricao": "Suporte para dois comandos PS4, impresso por encomenda na cor escolhida, com o teu nome personalizado incluído (sem nome: 14,90 €, pede por WhatsApp). Imagens em render 3D com “Nelson3D” como exemplo.",
+      "descricao": "Suporte para dois comandos PS4, impresso por encomenda na cor escolhida, com o teu nome personalizado incluído. Imagens em render 3D com “Nelson3D” como exemplo.",
       "nota": "Nome personalizado incluído",
       "variantes": [
         {
@@ -157,7 +159,9 @@
           "nome": "Modelo 2 - Dois patamares",
           "foto": "assets/produtos/suporte-dual-ps4-modelo2.jpg"
         }
-      ]
+      ],
+      "personalizavelNome": true,
+      "precoSemNome": 14.9
     }
   ]
 }
