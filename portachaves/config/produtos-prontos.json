@@ -162,6 +162,40 @@
       ],
       "personalizavelNome": true,
       "precoSemNome": 14.9
+    },
+    {
+      "id": "suporte-1comando-ps4",
+      "nome": "Suporte para 1 comando PS4",
+      "disponivel": true,
+      "preco": 12.9,
+      "precoSemNome": 9.9,
+      "personalizavelNome": true,
+      "foto": "assets/produtos/suporte-1comando-ps4-modelo1.jpg",
+      "descricao": "Suporte para um comando PS4, impresso por encomenda na cor escolhida, com o teu nome personalizado incluído. Imagens em render 3D com “Nelson3D” como exemplo. Desenho original: Minimalista, de 3P62 The 3D printer (Printables, CC BY 4.0). Impresso e personalizado pela Nelson 3D.",
+      "nota": "Nome personalizado incluído",
+      "variantes": [
+        {
+          "nome": "Modelo 1 - Minimalista",
+          "foto": "assets/produtos/suporte-1comando-ps4-modelo1.jpg"
+        }
+      ]
+    },
+    {
+      "id": "suporte-1comando-ps5",
+      "nome": "Suporte para 1 comando PS5",
+      "disponivel": true,
+      "preco": 12.9,
+      "precoSemNome": 9.9,
+      "personalizavelNome": true,
+      "foto": "assets/produtos/suporte-1comando-ps5-modelo1.jpg",
+      "descricao": "Suporte para um comando PS5, impresso por encomenda na cor escolhida, com o teu nome personalizado incluído. Imagens em render 3D com “Nelson3D” como exemplo. Desenho original de Hazzardness (Printables, CC BY 4.0). Impresso e personalizado pela Nelson 3D.",
+      "nota": "Nome personalizado incluído",
+      "variantes": [
+        {
+          "nome": "Modelo 1 - Minimalista",
+          "foto": "assets/produtos/suporte-1comando-ps5-modelo1.jpg"
+        }
+      ]
     }
   ]
 }
