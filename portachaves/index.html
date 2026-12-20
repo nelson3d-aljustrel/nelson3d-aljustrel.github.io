@@ -13,17 +13,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&family=Source+Sans+3:wght@400;600&display=swap">
 <link rel="icon" type="image/png" href="img/favicon.png">
-<link rel="stylesheet" href="css/app.css?v=4.0.5">
+<link rel="stylesheet" href="css/app.css?v=4.0.6">
 <script src="online-shim.js"></script>
 </head>
 <body>
 <header>
   <div class="marca soLocal"><img class="logoMarca" src="img/logo-nelson3d.png" alt="Nelson 3D"> <b>PortaChaves3D</b> <span id="versao" class="versao">v…</span></div>
   <a href="#inicio" class="marca soCliente marcaLink" id="logoNav"><img class="logoMarca" src="img/logo-nelson3d.png" alt="Nelson 3D — Aljustrel · Portugal"> <span class="marcaTxt"><b>NELSON 3D</b><small>Aljustrel · Portugal</small></span></a>
-  <nav class="navCliente soCliente" aria-label="Áreas da loja">
-    <button type="button" class="navBtn ativo" data-area="inicio">Início</button>
+  <nav class="navCliente" aria-label="Áreas da loja">
+    <button type="button" class="navBtn ativo soCliente" data-area="inicio">Início</button>
     <button type="button" class="navBtn" data-area="personalizaveis">Personalizáveis</button>
-    <button type="button" class="navBtn" data-area="prontos">Porta-chaves prontos</button>
+    <button type="button" class="navBtn" data-area="prontos">Produtos prontos</button>
   </nav>
   <div class="dica soLocal">Tudo corre no teu PC, sem internet. Exporta 3MF só com geometria para o OrcaSlicer.</div>
   <button id="bCarHeader" class="soCliente btnCarHeader" type="button">🛒 Carrinho (<span class="nCar">0</span>)</button>
@@ -45,7 +45,7 @@
       <p class="heroLead">Cria o teu porta-chaves personalizado com o teu nome em 3D ou explora os nossos porta-chaves prontos. Tudo feito em Aljustrel, com acabamento cuidado.</p>
       <div class="heroAcoes">
         <button type="button" class="btnCobre heroBtn" data-ir="personalizaveis">✨ Personalizáveis</button>
-        <button type="button" class="btnTeal heroBtn" data-ir="prontos">🔑 Porta-chaves prontos</button>
+        <button type="button" class="btnTeal heroBtn" data-ir="prontos">🔑 Produtos prontos</button>
       </div>
       <div class="heroMeta">
         <span><b>desde 3,50 €</b></span>
@@ -185,10 +185,10 @@
 </main>
 
 <!-- ÁREA 3: PORTA-CHAVES PRONTOS — apenas versão cliente -->
-<section id="secProntos" class="areaCliente soCliente" data-area-view="prontos" hidden>
+<section id="secProntos" class="areaCliente" data-area-view="prontos" hidden>
   <div class="prontosTopo">
     <div>
-      <h1>Porta-chaves prontos</h1>
+      <h1>Produtos prontos</h1>
       <p class="desc">Peças originais Nelson 3D impressas em Aljustrel. Podes juntá-las no mesmo carrinho com os porta-chaves personalizados.</p>
     </div>
     <button type="button" class="btnTeal" data-ir="personalizaveis">✨ Ir para Personalizáveis</button>
@@ -297,6 +297,6 @@
   <div class="linha"><button id="ckGravar" class="prim2 largo">💾 Gravar encomenda no PC</button><button id="ckZip" class="leve largo">⬇ Descarregar ZIP</button></div>
   <div class="linha"><button id="ckAbrir" class="leve largo" hidden>📂 Abrir pasta da encomenda</button><button id="ckEsvaziar" class="leve largo" hidden>🗑 Esvaziar carrinho</button><button id="ckFechar" class="leve largo">Fechar</button></div>
 </dialog>
-<script type="module" src="core/app.js?v=4.0.5"></script>
+<script type="module" src="core/app.js?v=4.0.6"></script>
 </body>
 </html>
