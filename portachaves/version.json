@@ -1,5 +1,5 @@
 {
-  "versao": "4.0.0",
-  "data": "2026-12-18",
-  "notas": "4.0.0: Nova estrutura em 3 áreas (Início, Personalizáveis, Porta-chaves prontos), paleta oficial Nelson 3D (creme/teal/dourado/cobre), carrinho único editável, navegação 3D suave com Repor vista, cilindro de purga oculto ao cliente (mantido no 3MF local), olhais corrigidos (Camisola e Gorro), articulado em coluna redesenhado com haste diagonal sem travessa no R, barra fixa mobile e botão WhatsApp."
+  "versao": "4.0.2",
+  "data": "2026-12-20",
+  "notas": "4.0.2: Curvas das letras muito mais suaves (subdivisão fina das fontes cursivas), simplificação reduzida e furos alargados com círculo suave. Corrige o serrilhado visto em Lobster e Pacifico no modelo de contorno."
 }

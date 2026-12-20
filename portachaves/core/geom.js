@@ -1,7 +1,7 @@
 // PortaChaves3D — núcleo geométrico (partilhado entre o browser e os testes em Node)
 // Todas as medidas em milímetros. Z = 0 é a mesa da impressora.
 
-export function flattenPath(commands, tol = 0.08) {
+export function flattenPath(commands, tol = 0.02) {
   const polys = []; let cur = null; let px = 0, py = 0;
   const push = (x, y) => { cur.push([x, -y]); px = x; py = y; };
   for (const c of commands) {
@@ -9,12 +9,12 @@ export function flattenPath(commands, tol = 0.08) {
     else if (c.type === 'L') push(c.x, c.y);
     else if (c.type === 'Q') {
       const len = Math.hypot(c.x1 - px, c.y1 - py) + Math.hypot(c.x - c.x1, c.y - c.y1);
-      const n = Math.max(2, Math.min(24, Math.ceil(len / (tol * 6))));
+      const n = Math.max(2, Math.min(96, Math.ceil(len / (tol * 6))));
       const x0 = px, y0 = py;
       for (let i = 1; i <= n; i++) { const t = i / n, a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, d = t * t; push(a * x0 + b * c.x1 + d * c.x, a * y0 + b * c.y1 + d * c.y); }
     } else if (c.type === 'C') {
       const len = Math.hypot(c.x1 - px, c.y1 - py) + Math.hypot(c.x2 - c.x1, c.y2 - c.y1) + Math.hypot(c.x - c.x2, c.y - c.y2);
-      const n = Math.max(2, Math.min(32, Math.ceil(len / (tol * 6))));
+      const n = Math.max(2, Math.min(128, Math.ceil(len / (tol * 6))));
       const x0 = px, y0 = py;
       for (let i = 1; i <= n; i++) { const t = i / n, mt = 1 - t; push(mt*mt*mt*x0 + 3*mt*mt*t*c.x1 + 3*mt*t*t*c.x2 + t*t*t*c.x, mt*mt*mt*y0 + 3*mt*mt*t*c.y1 + 3*mt*t*t*c.y2 + t*t*t*c.y); }
     } else if (c.type === 'Z') { if (cur && cur.length > 2) polys.push(cur); cur = null; }
@@ -60,7 +60,7 @@ export function textPolys(font, text, scale, extraSpacingMM = 0) {
 export function csFromPolys(W, polys) {
   if (!polys.length) return null;
   const cs = new W.CrossSection(polys, 'NonZero');
-  return cs.isEmpty() ? null : cs.simplify(0.01);
+  return cs.isEmpty() ? null : cs.simplify(0.002);
 }
 
 // Matriz: a secção (u,v) em XY extrudida em Z passa a (y=u, z=v) extrudida ao longo de X
@@ -147,9 +147,9 @@ export function afinarParaBico(W, cs, minTraco = 1.2, minFuro = 1.0) {
   let nf = 0;
   for (const h of buracos) {
     if (h.area() < 0.05) continue;
-    if (h.offset(-minFuro / 2, 'Round').isEmpty()) { out = out.subtract(h.offset(minFuro / 2 * 0.9, 'Round')); nf++; }
+    if (h.offset(-minFuro / 2, 'Round').isEmpty()) { const hb=h.bounds(); out = out.subtract(W.CrossSection.circle(minFuro/2*0.9,64).translate([(hb.min[0]+hb.max[0])/2,(hb.min[1]+hb.max[1])/2])); nf++; }
   }
-  return { cs: out.simplify(0.01), engr, furos: nf };
+  return { cs: out.simplify(0.002), engr, furos: nf };
 }
 
 // ---------- v1.2.8: camadas e cilindro de limpeza do bico ----------
