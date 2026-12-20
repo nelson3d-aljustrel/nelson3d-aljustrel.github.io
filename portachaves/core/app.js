@@ -732,10 +732,10 @@ function pedirNomeSuporte(prod, variante, qtd) {
     dlg.id = 'dlgNomeSuporte';
     dlg.innerHTML = `<form method="dialog" class="nomeSuporteForm">
       <h3 id="nsTitulo">Personalizar suporte</h3>
-      <p class="desc" id="nsDesc"></p>
-      <label class="nsOpcao"><input type="radio" name="nsTipo" value="com" checked> <span>Com nome personalizado — <b id="nsPrecoCom"></b></span></label>
-      <input type="text" id="nsNome" maxlength="20" placeholder="Escreve o nome (ex.: Nelson)" autocomplete="off">
-      <label class="nsOpcao"><input type="radio" name="nsTipo" value="sem"> <span>Sem nome — <b id="nsPrecoSem"></b></span></label>
+      <p class="desc">Escreve o nome a gravar em relevo no suporte, como no render.</p>
+      <input type="text" id="nsNome" maxlength="20" placeholder="Nome a personalizar (ex.: Nelson)" autocomplete="off">
+      <label class="nsOpcao"><input type="checkbox" id="nsSemNome"> <span>Não quero nome</span></label>
+      <p class="nsPreco" id="nsPreco"></p>
       <div class="nsBotoes">
         <button type="button" class="btnTeal" id="nsCancelar">Cancelar</button>
         <button type="button" class="btnOuro" id="nsConfirmar">➕ Adicionar ao carrinho</button>
@@ -744,27 +744,30 @@ function pedirNomeSuporte(prod, variante, qtd) {
     document.body.appendChild(dlg);
   }
   $('nsTitulo').textContent = prod.nome + (variante ? ' — ' + variante : '');
-  $('nsDesc').textContent = 'Queres o suporte com o teu nome em relevo, como no render, ou simples sem nome?';
-  $('nsPrecoCom').textContent = euro(prod.preco);
-  $('nsPrecoSem').textContent = euro(prod.precoSemNome || prod.preco);
-  const nomeInput = $('nsNome'); nomeInput.value = '';
-  dlg.querySelectorAll('input[name="nsTipo"]').forEach(r => { r.checked = r.value === 'com'; r.onchange = () => { nomeInput.disabled = r.value === 'sem' && r.checked; if (!nomeInput.disabled) nomeInput.focus(); }; });
-  nomeInput.disabled = false;
+  const nomeInput = $('nsNome'), semNome = $('nsSemNome');
+  nomeInput.value = ''; semNome.checked = false; nomeInput.disabled = false;
+  const atualizar = () => {
+    nomeInput.disabled = semNome.checked;
+    $('nsPreco').innerHTML = semNome.checked
+      ? 'Sem nome: <b>' + euro(prod.precoSemNome || prod.preco) + '</b>'
+      : 'Com nome personalizado: <b>' + euro(prod.preco) + '</b>';
+    if (!semNome.checked) nomeInput.focus();
+  };
+  semNome.onchange = atualizar;
+  atualizar();
   $('nsCancelar').onclick = () => dlg.close();
   $('nsConfirmar').onclick = () => {
-    const tipo = dlg.querySelector('input[name="nsTipo"]:checked').value;
-    if (tipo === 'com') {
-      const nome = nomeInput.value.trim();
-      if (!nome) { toast('Escreve o nome a personalizar, ou escolhe «Sem nome».'); nomeInput.focus(); return; }
-      dlg.close();
-      adicionarProdutoPronto(prod, variante, qtd, { nome, preco: +prod.preco, detalhe: 'Nome: ' + nome });
-    } else {
+    if (semNome.checked) {
       dlg.close();
       adicionarProdutoPronto(prod, variante, qtd, { nome: '', preco: +(prod.precoSemNome || prod.preco), detalhe: 'Sem nome' });
+    } else {
+      const nome = nomeInput.value.trim();
+      if (!nome) { toast('Escreve o nome, ou marca a caixinha «Não quero nome».'); nomeInput.focus(); return; }
+      dlg.close();
+      adicionarProdutoPronto(prod, variante, qtd, { nome, preco: +prod.preco, detalhe: 'Nome: ' + nome });
     }
   };
   dlg.showModal();
-  setTimeout(() => nomeInput.focus(), 50);
 }
 
 async function adicionarAoCarrinho() {
