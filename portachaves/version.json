@@ -1,5 +1,5 @@
 {
-  "versao": "4.0.6",
+  "versao": "4.0.7",
   "data": "2026-12-20",
-  "notas": "4.0.6: Produtos prontos também na app local do PC (botão no topo), área renomeada para Produtos prontos e créditos aos autores dos suportes."
+  "notas": "4.0.7: Correção: vista 3D já não fica por cima dos Produtos prontos na app local."
 }
