@@ -32,10 +32,8 @@ async function init() {
   st.fontes = fon.fontes; st.maxCores = idx.maxCores || 4; $('maxCores').textContent = st.maxCores;
   for (const f of idx.modelos) { try { const m = (await import('../models/' + f + '?v=' + st.versao.versao)).default; st.modelos.push(m); } catch (e) { console.error('Modelo com erro', f, e); } }
   if (CLIENTE) st.modelos = st.modelos.filter(m => !m.produto && m.entrada !== 'imagem'); // online: sem litofano nem logótipo por imagem
-  if (CLIENTE) {
-    try { st.loja = await json('config/loja.json'); } catch (e) { st.loja = {}; }
-    try { const pp = await json('config/produtos-prontos.json'); st.produtosProntos = Array.isArray(pp.produtos) ? pp.produtos : []; } catch (e) { st.produtosProntos = []; }
-  }
+  if (CLIENTE) { try { st.loja = await json('config/loja.json'); } catch (e) { st.loja = {}; } }
+  try { const pp = await json('config/produtos-prontos.json'); st.produtosProntos = Array.isArray(pp.produtos) ? pp.produtos : []; } catch (e) { st.produtosProntos = []; }
   W = await Module(); W.setup();
   { // 1.2.9: giratório, coluna e elos passam a «Só o topo» por omissão (base escura + letras por cima).
     // 1.2.8: altura das letras, espessuras e «altura da cor de cima» passam a ser as da referência do Nelson.
@@ -75,7 +73,7 @@ async function init() {
   if ($('limpeza')) $('limpeza').checked = CLIENTE ? false : salvo.limpeza !== false;
   try { st.precos = await carregarPrecos(); } catch (e) { console.error('Preços', e); st.precos = null; }
   initThree();
-  ligar(); ligarPrecos(); ligarCarrinho(); if (CLIENTE) ligarCliente();
+  ligar(); ligarPrecos(); ligarCarrinho(); if (CLIENTE) ligarCliente(); else ligarProntosLocal();
   await escolherModelo(salvo.modelo && st.modelos.find(m => m.id === salvo.modelo) ? salvo.modelo : st.modelos[0].id, salvo);
   if (pedidoOK) {
     $('qtd').value = String(Math.max(1, parseInt(PEDIDO.q) || 1)); atualizarPreco();
@@ -1173,9 +1171,14 @@ function mostrarFeito(j, d) {
   $('lojaForm').hidden = true; $('ljFeito').hidden = false; $('dlgLoja').scrollTop = 0;
   carrinho = []; guardarCarrinho(); desenharCarrinho();
 }
+function ligarProntosLocal() {
+  document.querySelectorAll('.navBtn[data-area]').forEach(b => b.onclick = () => irParaArea(b.dataset.area));
+  document.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => irParaArea(b.dataset.ir));
+  desenharProntos();
+  irParaArea('personalizaveis');
+}
 function irParaArea(area) {
-  if (!CLIENTE) return;
-  const alvo = ['inicio', 'personalizaveis', 'prontos'].includes(area) ? area : 'inicio';
+  const alvo = (CLIENTE ? ['inicio', 'personalizaveis', 'prontos'] : ['personalizaveis', 'prontos']).includes(area) ? area : (CLIENTE ? 'inicio' : 'personalizaveis');
   st.areaAtual = alvo;
   document.body.dataset.area = alvo;
   const mapa = { inicio: $('secInicio'), personalizaveis: $('secPersonalizaveis'), prontos: $('secProntos') };
