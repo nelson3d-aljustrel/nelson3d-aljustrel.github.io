@@ -417,3 +417,14 @@ html[data-modo=cliente] select,html[data-modo=cliente] input,html[data-modo=clie
 
 .prontoPar{display:block;margin-top:2px;font-size:13px;font-weight:700;color:var(--n3-ouro-esc)}
 .prontoPromo{color:#1f7a45;font-weight:700}
+
+/* janela nome personalizado (suportes) */
+#dlgNomeSuporte{border:none;border-radius:16px;padding:0;max-width:min(92vw,420px);width:100%}
+#dlgNomeSuporte::backdrop{background:rgba(0,0,0,.55)}
+.nomeSuporteForm{padding:22px;display:flex;flex-direction:column;gap:12px}
+.nomeSuporteForm h3{margin:0}
+.nsOpcao{display:flex;gap:10px;align-items:center;font-size:1.02rem;cursor:pointer}
+.nsOpcao input{width:20px;height:20px}
+#nsNome{font-size:1.1rem;padding:12px;border:2px solid #18656C;border-radius:10px;width:100%;box-sizing:border-box}
+#nsNome:disabled{opacity:.4}
+.nsBotoes{display:flex;gap:10px;justify-content:flex-end;margin-top:6px}
