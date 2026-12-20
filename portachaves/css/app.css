@@ -428,3 +428,7 @@ html[data-modo=cliente] select,html[data-modo=cliente] input,html[data-modo=clie
 #nsNome{font-size:1.1rem;padding:12px;border:2px solid #18656C;border-radius:10px;width:100%;box-sizing:border-box}
 #nsNome:disabled{opacity:.4}
 .nsBotoes{display:flex;gap:10px;justify-content:flex-end;margin-top:6px}
+
+/* áreas escondidas têm de desaparecer mesmo com display:grid/flex */
+[hidden]{display:none!important}
+body[data-area="prontos"] #secPersonalizaveis,body[data-area="inicio"] #secPersonalizaveis{display:none!important}
