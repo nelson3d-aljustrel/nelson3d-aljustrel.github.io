@@ -699,29 +699,72 @@ function fotoPronto(prod, variante) {
   const v = variantesPronto(prod).find(x => x.nome === variante);
   return (v && v.foto) || (prod && prod.foto) || '';
 }
-function adicionarProdutoPronto(prod, variante = '', qtd = 1) {
+function adicionarProdutoPronto(prod, variante = '', qtd = 1, extra = null) {
   if (!prod || !prod.disponivel || !(typeof prod.preco === 'number' && prod.preco > 0)) {
     toast('Este produto ainda não está disponível.');
     return null;
   }
   const q = Math.max(1, parseInt(qtd) || 1);
-  const titulo = prod.nome + (variante ? (prod.varianteTipo === 'cor' ? ' (' + variante + ')' : ' — ' + variante) : '');
+  const precoUnit = extra && typeof extra.preco === 'number' ? extra.preco : +prod.preco;
+  const titulo = prod.nome + (variante ? (prod.varianteTipo === 'cor' ? ' (' + variante + ')' : ' — ' + variante) : '') + (extra && extra.detalhe ? ' · ' + extra.detalhe : '');
   const item = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     produto: true, pronto: true, produtoId: prod.id,
     modeloId: 'pronto_' + prod.id, modeloNome: 'Porta-chaves pronto',
     titulo, variante: variante || '', varianteTipo: prod.varianteTipo || '', inclui: [], incluiCurto: [],
-    nomes: [], texto: '', fonte: null, params: {}, nCores: 0, slots: [], partSlots: {}, cores: [],
-    qtd: q, precoPar: (typeof prod.precoPar === 'number' && prod.precoPar > 0) ? +prod.precoPar : null, promoGrupo: prod.promoGrupo || '', linhas: [{ nome: titulo, unit: +prod.preco, detalhe: variante || 'Pronto' }],
+    nomes: extra && extra.nome ? [extra.nome] : [], texto: extra && extra.nome ? extra.nome : '', fonte: null, params: {}, nCores: 0, slots: [], partSlots: {}, cores: [],
+    qtd: q, precoPar: (typeof prod.precoPar === 'number' && prod.precoPar > 0) ? +prod.precoPar : null, promoGrupo: prod.promoGrupo || '', linhas: [{ nome: titulo, unit: precoUnit, detalhe: (extra && extra.detalhe) || variante || 'Pronto' }],
     medidas: [], thumb: fotoPronto(prod, variante) || 'img/logo-nelson3d.png', imagem: null, criado: new Date().toISOString(),
   };
-  const existente = carrinho.find(x => x.pronto && x.produtoId === item.produtoId && (x.variante || '') === (item.variante || ''));
+  const existente = carrinho.find(x => x.pronto && x.produtoId === item.produtoId && (x.variante || '') === (item.variante || '') && (x.titulo || '') === item.titulo);
   if (existente) existente.qtd = Math.max(1, parseInt(existente.qtd) || 1) + q;
   else carrinho.push(item);
   if (!guardarCarrinho()) { if (existente) existente.qtd -= q; else carrinho.pop(); return null; }
   desenharCarrinho(); atualizarLoja();
   toast(`🛒 Adicionado: ${titulo} (×${q})`);
   return item;
+}
+
+function pedirNomeSuporte(prod, variante, qtd) {
+  let dlg = $('dlgNomeSuporte');
+  if (!dlg) {
+    dlg = document.createElement('dialog');
+    dlg.id = 'dlgNomeSuporte';
+    dlg.innerHTML = `<form method="dialog" class="nomeSuporteForm">
+      <h3 id="nsTitulo">Personalizar suporte</h3>
+      <p class="desc" id="nsDesc"></p>
+      <label class="nsOpcao"><input type="radio" name="nsTipo" value="com" checked> <span>Com nome personalizado — <b id="nsPrecoCom"></b></span></label>
+      <input type="text" id="nsNome" maxlength="20" placeholder="Escreve o nome (ex.: Nelson)" autocomplete="off">
+      <label class="nsOpcao"><input type="radio" name="nsTipo" value="sem"> <span>Sem nome — <b id="nsPrecoSem"></b></span></label>
+      <div class="nsBotoes">
+        <button type="button" class="btnTeal" id="nsCancelar">Cancelar</button>
+        <button type="button" class="btnOuro" id="nsConfirmar">➕ Adicionar ao carrinho</button>
+      </div>
+    </form>`;
+    document.body.appendChild(dlg);
+  }
+  $('nsTitulo').textContent = prod.nome + (variante ? ' — ' + variante : '');
+  $('nsDesc').textContent = 'Queres o suporte com o teu nome em relevo, como no render, ou simples sem nome?';
+  $('nsPrecoCom').textContent = euro(prod.preco);
+  $('nsPrecoSem').textContent = euro(prod.precoSemNome || prod.preco);
+  const nomeInput = $('nsNome'); nomeInput.value = '';
+  dlg.querySelectorAll('input[name="nsTipo"]').forEach(r => { r.checked = r.value === 'com'; r.onchange = () => { nomeInput.disabled = r.value === 'sem' && r.checked; if (!nomeInput.disabled) nomeInput.focus(); }; });
+  nomeInput.disabled = false;
+  $('nsCancelar').onclick = () => dlg.close();
+  $('nsConfirmar').onclick = () => {
+    const tipo = dlg.querySelector('input[name="nsTipo"]:checked').value;
+    if (tipo === 'com') {
+      const nome = nomeInput.value.trim();
+      if (!nome) { toast('Escreve o nome a personalizar, ou escolhe «Sem nome».'); nomeInput.focus(); return; }
+      dlg.close();
+      adicionarProdutoPronto(prod, variante, qtd, { nome, preco: +prod.preco, detalhe: 'Nome: ' + nome });
+    } else {
+      dlg.close();
+      adicionarProdutoPronto(prod, variante, qtd, { nome: '', preco: +(prod.precoSemNome || prod.preco), detalhe: 'Sem nome' });
+    }
+  };
+  dlg.showModal();
+  setTimeout(() => nomeInput.focus(), 50);
 }
 
 async function adicionarAoCarrinho() {
@@ -1194,7 +1237,8 @@ function desenharProntos() {
       const variante = sel ? sel.value : '';
       if (sel && !variante) { toast(prod.varianteTipo === 'cor' ? 'Escolhe a cor antes de adicionar ao carrinho.' : 'Escolhe a versão antes de adicionar ao carrinho.'); sel.focus(); return; }
       const qtd = Math.max(1, parseInt(card.querySelector('.prontoQtd')?.value) || 1);
-      adicionarProdutoPronto(prod, variante, qtd);
+      if (prod.personalizavelNome) pedirNomeSuporte(prod, variante, qtd);
+      else adicionarProdutoPronto(prod, variante, qtd);
     };
   });
 }
