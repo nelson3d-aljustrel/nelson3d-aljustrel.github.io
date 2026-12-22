@@ -1,1 +1,5 @@
-{"data":"2026-12-22","notas":"4.3.2: Enquadramento do preview 3D corrigido de vez — no desktop a vista fica presa à altura visível da janela (antes o canvas esticava pela altura do painel e a faixa inferior da Letra Articulada ficava cortada abaixo da dobra), margem de enquadramento maior e peça centrada na área visível: as 3 faixas + meio-donut cabem sem scroll ao entrar, ao trocar fonte/letra/textura/cor e em «Repor vista»/«Cima»/«3/4». Preços iguais: 5,00 € (1 cor liso), 6,00 € (2 cores liso ou 1 cor texturado), 7,00 € (2 cores texturado).","versao":"4.3.2"}
+{
+  "versao": "4.3.3",
+  "data": "2026-12-22",
+  "notas": "4.3.3: Enquadramento do preview 3D determinístico — ao entrar nos Personalizáveis a peça enquadra sempre com o layout assente (mesmo que tenha sido gerada com a secção escondida), «Repor vista»/«Cima»/«3/4» recalculam o enquadramento completo e trocar fonte/letra/textura/modelo reenquadra sempre: as 3 faixas + meio-donut da Letra Articulada ficam visíveis sem ficar gigante nem cortada. Preços iguais: 5,00 € (1 cor liso), 6,00 € (2 cores liso ou 1 cor texturado), 7,00 € (2 cores texturado)."
+}

@@ -20,6 +20,9 @@ function lerPedidoURL() { try { const p = new URLSearchParams(location.search).g
 const PEDIDO = lerPedidoURL();
 const st = { modelos: [], modelo: null, fontes: [], fontCache: {}, filamentos: [], maxCores: 4, versao: {}, imagem: null, res: null, params: {}, slots: [], partSlots: {}, fonte: null, produtosProntos: [], areaAtual: CLIENTE ? 'inicio' : 'personalizaveis', editandoItemId: null, textoInicializado: false };
 let W, scene, camera, renderer, controls, grupo = null, grupoLimp = null, pivots = [], t0 = performance.now();
+// 4.3.3: estado do enquadramento determinístico (ver agendarEnquadramento/vista)
+let ultimaVista = 'iso', enquadramentoPendente = null, enquadramentoAgendado = false;
+let ultimoTamanhoCanvas = { w: 0, h: 0 }, canvasIntersectava = false, ultimaRazaoCanvas = 0;
 
 async function json(u) { const r = await fetch(u + '?t=' + Date.now()); if (!r.ok) throw new Error('Falta ' + u); return r.json(); }
 
@@ -301,15 +304,53 @@ function infoPainel() {
 }
 
 // ---------- 3D ----------
+// 4.3.3: o canvas só pode ser enquadrado quando está mesmo visível e com tamanho.
+// Antes, gerar com a secção escondida enquadrava com aspeto/tamanho velhos (ou 0×0)
+// e nada refazia o fit à entrada — a peça entrava gigante/deslocada e «Repor
+// vista»/«Cima»/troca de fonte repetiam o estado cortado.
+function canvasVisivel() {
+  const el = $('canvas3d'); if (!el || el.hidden) return false;
+  if (!(el.clientWidth > 0 && el.clientHeight > 0)) return false;
+  const cs = getComputedStyle(el);
+  return cs.display !== 'none' && cs.visibility !== 'hidden';
+}
 // 4.3.1: sincroniza renderer + aspeto com o tamanho real do contentor (ignora 0×0 escondido)
 function sincronizarCanvas() {
-  const el = $('canvas3d'); if (!el || !renderer || !camera) return false;
+  const el = $('canvas3d'); if (!el || !renderer || !camera || !canvasVisivel()) return false;
   const w = el.clientWidth, h = el.clientHeight;
-  if (!(w > 0 && h > 0)) return false;
   if (renderer.domElement.clientWidth !== w || renderer.domElement.clientHeight !== h) renderer.setSize(w, h);
   const asp = w / h;
   if (Math.abs(camera.aspect - asp) > 1e-4) { camera.aspect = asp; camera.updateProjectionMatrix(); }
+  ultimoTamanhoCanvas = { w, h };
   return true;
+}
+// 4.3.3: agenda um reenquadramento completo para quando o layout assentar.
+// Se o canvas estiver escondido/sem tamanho (ou a peça ainda não existir), o
+// pedido fica pendente e é cumprido pelos observadores/irParaArea/mostrar —
+// nunca se enquadra «às cegas» com tamanho velho.
+function agendarEnquadramento(tipo = ultimaVista) {
+  ultimaVista = tipo || ultimaVista;
+  enquadramentoPendente = ultimaVista;
+  if (enquadramentoAgendado) return;
+  enquadramentoAgendado = true;
+  let tentativas = 0, ultimaChave = null;
+  const passo = () => {
+    tentativas++;
+    if (!canvasVisivel() || !st.res || !grupo) {
+      // continua pendente; os observadores voltam a agendar quando aparecer
+      if (tentativas < 180) { requestAnimationFrame(passo); return; }
+      enquadramentoAgendado = false; return;
+    }
+    const r = $('canvas3d').getBoundingClientRect();
+    const chave = [r.width, r.height, r.top, r.left].map(v => Math.round(v * 2) / 2).join('x');
+    // espera 2 frames com tamanho/posição estáveis (layout assente), máx. ~30
+    if (chave !== ultimaChave && tentativas < 30) { ultimaChave = chave; requestAnimationFrame(passo); return; }
+    enquadramentoAgendado = false;
+    const t = enquadramentoPendente || ultimaVista;
+    enquadramentoPendente = null;
+    vista(t);
+  };
+  requestAnimationFrame(() => requestAnimationFrame(passo));
 }
 function initThree() {
   const el = $('canvas3d');
@@ -336,10 +377,26 @@ function initThree() {
   controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
   renderer.domElement.style.touchAction = 'none';
   sincronizarCanvas();
-  window.addEventListener('resize', sincronizarCanvas);
-  // 4.3.1: o canvas muda de tamanho com o layout (área escondida/mostrada, secções que
-  // aparecem) sem resize da janela — manter renderer/aspeto sempre sincronizados
-  if (window.ResizeObserver) new ResizeObserver(() => sincronizarCanvas()).observe(el);
+  window.addEventListener('resize', () => { sincronizarCanvas(); if (st.res && grupo) agendarEnquadramento(); });
+  // 4.3.3: o canvas muda de tamanho com o layout (área escondida/mostrada, secções
+  // que aparecem, fontes que carregam) sem resize da janela. Não basta sincronizar
+  // o aspeto: qualquer mudança de tamanho (incl. 0 → visível) refaz o fit completo.
+  if (window.ResizeObserver) new ResizeObserver(() => {
+    if (!canvasVisivel()) return;
+    const mudou = Math.abs(el.clientWidth - ultimoTamanhoCanvas.w) > 1 || Math.abs(el.clientHeight - ultimoTamanhoCanvas.h) > 1;
+    sincronizarCanvas();
+    if ((mudou || enquadramentoPendente) && st.res && grupo) agendarEnquadramento();
+  }).observe(el);
+  // 4.3.3: quando o canvas entra (ou volta a caber todo) na janela, refaz o fit —
+  // cobre geração terminada com a secção escondida e entrada por scroll/sticky.
+  if (window.IntersectionObserver) new IntersectionObserver((entradas) => {
+    for (const e of entradas) {
+      const entrou = e.isIntersecting && !canvasIntersectava;
+      const coubeTodo = e.intersectionRatio >= 0.99 && ultimaRazaoCanvas < 0.99;
+      canvasIntersectava = e.isIntersecting; ultimaRazaoCanvas = e.intersectionRatio;
+      if ((entrou || coubeTodo || enquadramentoPendente) && e.isIntersecting && st.res && grupo) agendarEnquadramento();
+    }
+  }, { threshold: [0, 0.01, 0.25, 0.5, 0.75, 0.99, 1] }).observe(el);
   const loop = () => { requestAnimationFrame(loop); animar(); controls.update(); renderer.render(scene, camera); }; loop();
 }
 
@@ -368,7 +425,6 @@ function mostrarLimpeza() {
   scene.add(grupoLimp);
 }
 function limparCena() { if (grupoLimp) { scene.remove(grupoLimp); grupoLimp.traverse(o => { if (o.geometry) o.geometry.dispose(); }); grupoLimp = null; } if (grupo) { scene.remove(grupo); grupo.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } grupo = null; pivots = []; }
-let ultimoTamanho = null;
 function mostrar(res) {
   limparCena(); grupo = new THREE.Group(); scene.add(grupo);
   let parent = grupo;
@@ -386,16 +442,12 @@ function mostrar(res) {
   const articulado = res.pieces && res.pieces.length > 1;
   if ($('lblAnimar')) $('lblAnimar').hidden = !articulado;
   if (!articulado && $('animar')) $('animar').checked = false;
-  const key = res.size.map(v => Math.round(v)).join('x') + st.modelo.id;
-  // 4.3.1: letra articulada reenquadra sempre (troca de fonte/letra/textura tem o mesmo
-  // tamanho arredondado e antes não reenquadrava — as 3 faixas têm de ficar visíveis)
-  if (key !== ultimoTamanho || st.modelo.id === 'letra_articulada') {
-    ultimoTamanho = key; vista('iso');
-    // 4.3.2: reenquadrar outra vez com o layout assente — secções do painel que
-    // aparecem/mudam depois de gerar alteravam a altura do canvas e a peça
-    // ficava grande e baixa, com a faixa inferior cortada abaixo da dobra
-    requestAnimationFrame(() => requestAnimationFrame(() => { sincronizarCanvas(); vista('iso'); }));
-  }
+  // 4.3.3: reenquadra SEMPRE, sem cache por tamanho/modelo — troca de fonte,
+  // letra, textura ou modelo tem muitas vezes o mesmo tamanho arredondado e
+  // tem de reparar qualquer estado cortado. Imediato se visível; agendado
+  // outra vez com o layout assente (ou pendente se a secção estiver escondida).
+  vista(ultimaVista);
+  agendarEnquadramento(ultimaVista);
 }
 function recolorir() { atualizarPreco(); if (!grupo) return; mostrarLimpeza(); grupo.traverse(o => { if (o.isMesh) { o.material.dispose(); o.material = material(fil(st.slots[(st.partSlots[o.userData.parte] || 1) - 1])); } }); }
 function animar() {
@@ -409,8 +461,21 @@ function animar() {
 // vista»/«Cima» repetiam o mesmo erro). Devolve o centro para o alvo dos controlos.
 function enquadrar(cam, tipo, aspect = cam.aspect) {
   const s = st.res ? st.res.size : [80, 20, 10];
+  // 4.3.3: aspeto sempre do tamanho real atual do canvas (nunca um aspeto velho
+  // de quando a secção estava escondida ou com outro tamanho)
+  if (cam === camera && canvasVisivel()) aspect = $('canvas3d').clientWidth / $('canvas3d').clientHeight;
   let caixa = null;
-  if (grupo) { grupo.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(grupo); if (!b.isEmpty() && isFinite(b.min.x + b.max.x)) caixa = b; }
+  if (grupo) {
+    // caixa na pose de repouso: a animação da articulação não pode encolher/
+    // deslocar o fit conforme o instante em que calha gerar
+    const quats = pivots.map(pv => pv.quaternion.clone());
+    pivots.forEach(pv => pv.quaternion.identity());
+    grupo.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(grupo);
+    pivots.forEach((pv, i) => pv.quaternion.copy(quats[i]));
+    grupo.updateMatrixWorld(true);
+    if (!b.isEmpty() && isFinite(b.min.x + b.max.x)) caixa = b;
+  }
   if (!caixa) caixa = new THREE.Box3(new THREE.Vector3(-s[0] / 2, -s[1] / 2, 0), new THREE.Vector3(s[0] / 2, s[1] / 2, s[2]));
   const centro = caixa.getCenter(new THREE.Vector3());
   const asp = (isFinite(aspect) && aspect > 0) ? aspect : 1;
@@ -425,40 +490,44 @@ function enquadrar(cam, tipo, aspect = cam.aspect) {
     const prof = p.dot(dir); // quanto o canto avança para a câmara
     dist = Math.max(dist, Math.abs(p.dot(cima)) / tv + prof, Math.abs(p.dot(direita)) / (tv * asp) + prof);
   }
-  dist *= 1.28; // 4.3.2: margem confortável (antes 1.15 — peça encostada aos bordos)
-  // 4.3.2: enquadrar para a área VISÍVEL da janela, não só para o canvas. Se o
-  // canvas estiver parcialmente fora do ecrã (mais alto que a viewport ou a
-  // começar abaixo da dobra), encolhe a peça para a fração visível e centra-a
-  // nela — as 3 faixas + meio-donut ficam visíveis sem scroll.
-  let alvo = centro;
-  if (cam === camera && typeof window !== 'undefined') {
-    const el = $('canvas3d'), r = el && el.getBoundingClientRect();
-    if (r && r.height > 0) {
-      const vt = Math.max(r.top, 0), vb = Math.min(r.bottom, window.innerHeight);
-      if (vb > vt && vb - vt < r.height - 1) {
-        const frac = (vb - vt) / r.height;
-        dist /= frac;
-        const deltaPx = (r.top + r.bottom) / 2 - (vt + vb) / 2; // centro do canvas vs centro visível
-        alvo = centro.clone().addScaledVector(cima, -(2 * deltaPx / r.height) * dist * tv);
-      }
-    }
-  }
-  cam.up.set(0, 0, 1); cam.zoom = 1; cam.aspect = asp; cam.updateProjectionMatrix();
-  cam.position.copy(alvo).addScaledVector(dir, dist);
-  cam.lookAt(alvo);
-  return alvo;
+  dist *= 1.28; // margem confortável (antes 1.15 — peça encostada aos bordos)
+  // 4.3.3: fit só para o canvas, determinístico e independente do scroll.
+  // A compensação pela «área visível da janela» da 4.3.2 dependia da posição
+  // transitória do canvas no instante do fit; quando o sticky/scroll mudava
+  // essa posição, o alvo ficava deslocado e a peça entrava gigante/baixa.
+  cam.up.set(0, 0, 1); cam.zoom = 1; cam.aspect = asp;
+  cam.near = Math.max(0.1, dist / 200); cam.far = dist * 20 + 1000;
+  cam.updateProjectionMatrix();
+  cam.position.copy(centro).addScaledVector(dir, dist);
+  cam.lookAt(centro);
+  return centro;
 }
+// 4.3.3: «Repor vista»/«Cima»/«3/4»/«Frente» forçam SEMPRE o recálculo completo
+// do fit (caixa real + aspeto real + distância nova), nunca só a direção com a
+// distância/alvo velhos. Com o canvas escondido/sem tamanho, fica pendente.
 function vista(t) {
-  sincronizarCanvas(); // aspeto/tamanho reais antes de enquadrar (layout pode ter mudado)
+  ultimaVista = t || ultimaVista;
+  if (!camera || !controls || !canvasVisivel() || !sincronizarCanvas()) {
+    enquadramentoPendente = ultimaVista;
+    agendarEnquadramento(ultimaVista);
+    return false;
+  }
+  enquadramentoPendente = null;
   const d = controls.enableDamping; controls.enableDamping = false;
   // limpa deltas/zoom/pan residuais do damping para o repor ser mesmo um repor
   if (controls._sphericalDelta) controls._sphericalDelta.set(0, 0, 0);
   if (controls._panOffset) controls._panOffset.set(0, 0, 0);
   controls._scale = 1;
-  const centro = enquadrar(camera, t);
+  camera.zoom = 1;
+  const centro = enquadrar(camera, ultimaVista);
   controls.target.copy(centro);
+  // os limites de zoom não podem truncar a distância do fit
+  const dist = camera.position.distanceTo(centro);
+  controls.minDistance = Math.min(25, dist * 0.4);
+  controls.maxDistance = Math.max(600, dist * 2.5);
   controls.update();
   controls.enableDamping = d;
+  return true;
 }
 
 export function renderPNG(w = 2400, h = 1600, fundo = 'branco', fmt = 'image/png', vistaR = 'iso') {
@@ -1294,10 +1363,13 @@ function irParaArea(area) {
   for (const [k, el] of Object.entries(mapa)) if (el) el.hidden = (k !== alvo);
   document.querySelectorAll('.navBtn[data-area]').forEach(b => b.classList.toggle('ativo', b.dataset.area === alvo));
   if ($('barraMobile')) $('barraMobile').hidden = (alvo !== 'personalizaveis');
-  if (alvo === 'personalizaveis') {
-    requestAnimationFrame(() => requestAnimationFrame(() => { sincronizarCanvas(); if (st.res) vista('iso'); })); // 4.3.1: layout assente antes de enquadrar
-  }
   window.scrollTo({ top: 0, behavior: 'instant' });
+  if (alvo === 'personalizaveis') {
+    // 4.3.3: entrar nos Personalizáveis refaz SEMPRE o enquadramento com o
+    // layout assente — mesmo que a geração tenha terminado com a secção
+    // escondida. Se a peça ainda não existir, fica pendente para o mostrar().
+    agendarEnquadramento('iso');
+  }
 }
 
 function desenharProntos() {
@@ -1429,7 +1501,7 @@ function barraEncomenda(P) {
 }
 
 // API para testes automáticos
-window.PC3D = { irParaArea, setProdutosProntos: (arr) => { st.produtosProntos = Array.isArray(arr) ? arr : []; desenharProntos(); }, editarItemCarrinho, get controls() { return controls; }, get camera() { return camera; }, get grupoLimp() { return grupoLimp; }, st, CLIENTE, criarPastaEncomenda, pdfEncomendaMarca, estadoEncomendaOnline, PEDIDO, carregarItemPedido, totaisLoja, textoEncomendaLoja, validarLoja, abrirLoja, pedidoAtual, linkPedido, b64urlEnc, b64urlDec, resumoPedido, exportarPDFProduto, mostrarProduto, get W() { return W; }, setPose: (a) => { st.pose = a; animar(); }, setParam: (k, v) => { st.params[k] = v; }, gerar, escolherModelo, renderPNG, exportar3MF, exportarPDF, recolorir, orcamento, textoProposta, copiarProposta, partilharProposta, atualizarPreco, gravarPrecos: () => gravarPrecos(st.precos.cfg), lerTabelaPrecos, desenharTabelaPrecos, desenharCores, setSlots: (a) => { st.slots = a; desenharCores(); recolorir(); }, setTexto: (t) => { $('texto').value = t; }, setFonte: (f) => { st.fonte = f; $('fonte').value = f; }, setNCores: (n) => { $('nCores').value = String(n); corPorOmissao(); }, setPartSlot: (p, s) => { st.partSlots[p] = s; recolorir(); }, adicionarAoCarrinho, get carrinho() { return carrinho; }, totalCarrinho, textoCarrinho, pdfCarrinho, checkout, limparCarrinho, desenharCarrinho, pronto: false };
+window.PC3D = { irParaArea, vista, agendarEnquadramento, get enquadramentoPendente() { return enquadramentoPendente; }, get ultimaVista() { return ultimaVista; }, get grupo() { return grupo; }, setProdutosProntos: (arr) => { st.produtosProntos = Array.isArray(arr) ? arr : []; desenharProntos(); }, editarItemCarrinho, get controls() { return controls; }, get camera() { return camera; }, get grupoLimp() { return grupoLimp; }, st, CLIENTE, criarPastaEncomenda, pdfEncomendaMarca, estadoEncomendaOnline, PEDIDO, carregarItemPedido, totaisLoja, textoEncomendaLoja, validarLoja, abrirLoja, pedidoAtual, linkPedido, b64urlEnc, b64urlDec, resumoPedido, exportarPDFProduto, mostrarProduto, get W() { return W; }, setPose: (a) => { st.pose = a; animar(); }, setParam: (k, v) => { st.params[k] = v; }, gerar, escolherModelo, renderPNG, exportar3MF, exportarPDF, recolorir, orcamento, textoProposta, copiarProposta, partilharProposta, atualizarPreco, gravarPrecos: () => gravarPrecos(st.precos.cfg), lerTabelaPrecos, desenharTabelaPrecos, desenharCores, setSlots: (a) => { st.slots = a; desenharCores(); recolorir(); }, setTexto: (t) => { $('texto').value = t; }, setFonte: (f) => { st.fonte = f; $('fonte').value = f; }, setNCores: (n) => { $('nCores').value = String(n); corPorOmissao(); }, setPartSlot: (p, s) => { st.partSlots[p] = s; recolorir(); }, adicionarAoCarrinho, get carrinho() { return carrinho; }, totalCarrinho, textoCarrinho, pdfCarrinho, checkout, limparCarrinho, desenharCarrinho, pronto: false };
 init().then(() => { window.PC3D.pronto = true; }).catch(e => { console.error(e); setEstado('Erro ao iniciar: ' + e.message, 'mau'); });
 
 // ---------- 2.1.0: 1 clique «Criar pasta da encomenda» (Documentos\Encomendas Nelson 3D\<ID>_<Cliente>) ----------
