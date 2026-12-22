@@ -108,7 +108,7 @@
     <p id="modeloDesc" class="desc"></p>
   </section>
   <section id="secTexto">
-    <label for="texto">Nome(s) <small>(um por linha = vários porta-chaves)</small></label>
+    <label for="texto"><span id="textoRotulo">Nome(s)</span> <small>(um por linha = vários porta-chaves)</small></label>
     <textarea id="texto" rows="2">NELSON</textarea>
     <div id="avisos" class="avisos" hidden></div>
   </section>
@@ -121,6 +121,10 @@
     <label for="fonte">Tipo de letra</label>
     <select id="fonte"></select>
     <div class="soLocal"><label class="mini">Usar outra fonte (.ttf/.otf):</label><input type="file" id="fonteFicheiro" accept=".ttf,.otf"></div>
+  </section>
+  <section id="secAcabamento" hidden>
+    <label>Acabamento</label>
+    <div id="acabamento"></div>
   </section>
   <section id="secProduto" class="produto-lado" hidden></section>
   <section id="secMedidas">

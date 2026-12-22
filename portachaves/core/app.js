@@ -97,7 +97,18 @@ const nCores = () => +$('nCores').value;
 async function escolherModelo(id, salvo = {}) {
   st.modelo = st.modelos.find(m => m.id === id); const m = st.modelo;
   $('modelo').value = id; $('modeloDesc').textContent = m.descricao || '';
-  { const sm = $('secTexto').querySelector('label small'); if (sm) sm.textContent = m.ajudaTexto || (CLIENTE ? '(um nome por linha = um porta-chaves por nome)' : '(um por linha = vários porta-chaves no mesmo 3MF)'); $('texto').rows = m.linhasJuntas ? 5 : 2; }
+  { const sm = $('secTexto').querySelector('label small'); if (sm) sm.textContent = m.ajudaTexto || (CLIENTE ? '(um nome por linha = um porta-chaves por nome)' : '(um por linha = vários porta-chaves no mesmo 3MF)'); $('texto').rows = m.linhasJuntas ? 5 : 2;
+    if ($('textoRotulo')) $('textoRotulo').textContent = m.rotuloTexto || 'Nome(s)';
+    $('texto').maxLength = m.letraUnica ? 1 : -1;
+    // fontes: modelos de letra inteira só mostram fontes display (sem cursivas)
+    const fontesVis = st.fontes.filter(f => !m.fontesInteiras || f.inteiras);
+    $('fonte').innerHTML = fontesVis.map(f => `<option value="${f.nome}">${f.nome}${f.inteiras ? '' : ' (cursiva)'}</option>`).join('');
+    // n.º de cores: modelos com limite próprio (letra articulada = corpo + face)
+    const maxM = Math.min(st.maxCores, m.maxCoresModelo || st.maxCores);
+    const nAtual = Math.min(maxM, nCores() || 2);
+    $('nCores').innerHTML = Array.from({ length: maxM }, (_, i) => `<option>${i + 1}</option>`).join('');
+    $('nCores').value = String(nAtual);
+  }
   $('secTexto').hidden = !!m.semTexto; $('secFonte').hidden = !!m.semFonte; $('secImagem').hidden = m.entrada !== 'imagem';
   const P = !!m.produto; // 1.2.6: artigo de preço fixo (litofano) — sem peças geradas
   $('secMedidas').hidden = P; $('secCores').hidden = P; if ($('grpExportar')) $('grpExportar').hidden = P; $('topoBotoes').hidden = P; $('secProduto').hidden = !P;
@@ -125,8 +136,10 @@ async function escolherModelo(id, salvo = {}) {
   } else {
     $('fonte').value = st.fonte;
   }
+  if (m.fontesInteiras && !st.fontes.some(f => f.nome === st.fonte && f.inteiras)) { st.fonte = m.fontePadrao || 'Lilita One'; $('fonte').value = st.fonte; }
+  if (m.letraUnica) { const l = [...$('texto').value.toUpperCase()].find(c => /[A-ZÇÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÑ]/.test(c)); $('texto').value = l || m.textoPadrao || 'N'; }
   st.textoInicializado = true;
-  desenharParams(); desenharCores();
+  desenharParams(); desenharAcabamento(); desenharCores();
   await gerar();
 }
 
@@ -161,6 +174,8 @@ async function mostrarProduto(m) {
 function desenharParams() {
   const m = st.modelo; const box = $('params'); box.innerHTML = '';
   for (const p of m.parametros) {
+    if (p.cliente) continue; // acabamento/textura vivem em #secAcabamento (visível também online)
+    if (p.soSe && st.params[p.soSe[0]] !== p.soSe[1]) continue;
     const d = document.createElement('div'); d.className = 'param';
     if (p.tipo === 'bool') { d.innerHTML = `<label class="mini" style="grid-column:1/3"><input type="checkbox" ${st.params[p.id] ? 'checked' : ''}> ${p.nome}</label>`; d.querySelector('input').onchange = e => { st.params[p.id] = e.target.checked; agendar(); }; }
     else if (p.tipo === 'escolha') { d.innerHTML = `<span>${p.nome}</span><select>${p.opcoes.map(([v, t]) => `<option value="${v}" ${st.params[p.id] === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`; d.querySelector('select').onchange = e => { st.params[p.id] = e.target.value; if (p.id === 'modoCor') corPorOmissao(); agendar(); }; }
@@ -175,6 +190,23 @@ function desenharParams() {
   }
 }
 
+// Acabamento/textura (parametros cliente:true): visível no configurador online e local
+function desenharAcabamento() {
+  const sec = $('secAcabamento'); if (!sec) return;
+  const ps = (st.modelo?.parametros || []).filter(x => x.cliente);
+  sec.hidden = !ps.length || !!st.modelo?.produto;
+  const box = $('acabamento'); box.innerHTML = '';
+  for (const p of ps) {
+    if (p.soSe && st.params[p.soSe[0]] !== p.soSe[1]) continue;
+    const d = document.createElement('div'); d.className = 'param';
+    d.innerHTML = `<span>${p.nome}</span><select>${p.opcoes.map(([v, t]) => `<option value="${v}" ${st.params[p.id] === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+    d.querySelector('select').onchange = e => { st.params[p.id] = e.target.value; desenharAcabamento(); agendar(); atualizarPreco(); guardar(); };
+    box.appendChild(d);
+  }
+}
+const acabamentoTexto = (params) => !params?.acabamento ? '' :
+  params.acabamento === 'texturado' ? `Texturado — ${{ diagonal: 'Diagonal', diamante: 'Diamante', pontos: 'Pontos', ondas: 'Ondas', hexagonos: 'Hexágonos' }[params.textura] || params.textura || ''}` : 'Liso';
+
 // 1.2.3: repõe a cor de cada parte como vem no modelo (ex.: letras Cor 1, base/elos/argola Cor 2)
 function corPorOmissao() {
   const n = nCores(); for (const p of st.modelo.partes) st.partSlots[p.id] = Math.min(p.slot, n);
@@ -188,7 +220,9 @@ function rotuloParte(nome) {
     .replace(/^Argola$/i, 'Cor da argola')
     .replace(/^Base \(contorno\)$/i, 'Cor da base')
     .replace(/^Elos$/i, 'Cor das ligações')
-    .replace(/^Nome \(em relevo\)$/i, 'Cor do nome');
+    .replace(/^Nome \(em relevo\)$/i, 'Cor do nome')
+    .replace(/^Face da letra$/i, 'Cor da face')
+    .replace(/^Corpo e articulações$/i, 'Cor do corpo');
 }
 function desenharCores() {
   const n = nCores(); const box = $('slots'); box.innerHTML = '';
@@ -407,7 +441,7 @@ function orcamento() {
   if (m.produto) return calcular(st.precos.cfg, { modeloId: m.id, modeloNome: m.nome, itens: [{ nome: m.produto.titulo, letras: 0 }], cores: 1, qtd: $('qtd').value, precoManual: $('precoManual').value, produto: true });
   const itens = m.semTexto ? [{ nome: m.nome, letras: 0 }] : nomes().map(n => ({ nome: n, letras: m.linhasJuntas ? 0 : n.replace(/\s/g, '').length }));
   if (!itens.length) return null;
-  return calcular(st.precos.cfg, { modeloId: m.id, modeloNome: m.nome, itens, cores: coresUsadas().n, qtd: $('qtd').value, precoManual: $('precoManual').value });
+  return calcular(st.precos.cfg, { modeloId: m.id, modeloNome: m.nome, itens, cores: coresUsadas().n, qtd: $('qtd').value, precoManual: $('precoManual').value, textura: st.params?.acabamento === 'texturado' ? ({ diagonal: 'Diagonal', diamante: 'Diamante', pontos: 'Pontos', ondas: 'Ondas', hexagonos: 'Hexágonos' }[st.params.textura] || st.params.textura) : null });
 }
 function atualizarPreco() {
   const box = $('precoBox'); if (!box) return; const o = orcamento();
@@ -440,6 +474,7 @@ function textoProposta() {
   const L = ['Olá! 😊 Aqui fica a proposta do teu porta-chaves:', '', `🔑 Modelo: ${m.nome}`];
   if (!m.semTexto) L.push(`✏️ ${nomes().length > 1 ? 'Nomes' : 'Nome'}: ${nomes().join(', ')}` + (m.semFonte ? '' : ` (letra ${st.fonte})`));
   L.push(`🎨 Cores: ${c.lista.map(x => `${nomeCurto(x.f.nome)} (${[...new Set(x.partes.map(t => t.replace(/\s*\(.*?\)/g, '').toLowerCase()))].join(', ')})`).join(' + ')}`);
+  if (acabamentoTexto(st.params)) L.push(`✨ Acabamento: ${acabamentoTexto(st.params)}`);
   if (o && !o.aCombinar) {
     L.push(`📦 Quantidade: ${o.unidades}`);
     const units = [...new Set(o.linhas.map(l => l.unit))];
@@ -551,6 +586,7 @@ function desenharTabelaPrecos() {
       return `<tr data-id="${id}"><td>${esc(nomeDe(id))}</td><td><input data-k="umaCor" value="${v(d.umaCor)}"></td><td><input data-k="duasCores" value="${v(d.duasCores)}"></td><td class="c"><input type="checkbox" data-k="manual" ${d.manual ? 'checked' : ''}></td></tr>`; }).join('') + '</table>' +
     `<div class="cfgp"><span>Extra por 3–4 cores (€)</span><input id="pExtra34" value="${v(c.extraCores34)}">
      <span>Extra por 5–8 cores (€)</span><input id="pExtra58" value="${v(c.extraCores58)}">
+     <span>Extra acabamento texturado (€)</span><input id="pExtraTextura" value="${v(c.extraTextura ?? 1)}">
      <span>Nome com mais de … letras</span><input id="pLimite" type="number" min="0" value="${c.letras.limite}">
      <span>… paga mais (€)</span><input id="pLetraValor" value="${v(c.letras.valor)}">
      <span>Como conta o extra</span><select id="pLetraModo"><option value="fixo" ${c.letras.modo !== 'porLetra' ? 'selected' : ''}>valor fixo</option><option value="porLetra" ${c.letras.modo === 'porLetra' ? 'selected' : ''}>por letra a mais</option></select>
@@ -563,7 +599,7 @@ function lerTabelaPrecos() {
   const c = st.precos.cfg; const n = (id, def) => { const x = numero($(id).value); return isNaN(x) ? def : x; };
   $('tabPrecos').querySelectorAll('tr[data-id]').forEach(tr => { const id = tr.dataset.id; const d = c.modelos[id] = c.modelos[id] || { nome: st.modelos.find(m => m.id === id)?.nome || id };
     tr.querySelectorAll('input').forEach(i => { if (i.dataset.k === 'manual') d.manual = i.checked; else { const x = numero(i.value); d[i.dataset.k] = isNaN(x) ? 0 : x; } }); });
-  c.extraCores34 = n('pExtra34', 0); c.extraCores58 = n('pExtra58', 0);
+  c.extraCores34 = n('pExtra34', 0); c.extraCores58 = n('pExtra58', 0); c.extraTextura = n('pExtraTextura', 1);
   c.letras = { limite: Math.max(0, Math.floor(n('pLimite', 0))), valor: n('pLetraValor', 0), modo: $('pLetraModo').value };
   c.desconto = { ativo: $('pDescAtivo').checked, grupo: Math.max(2, Math.floor(n('pDescGrupo', 3))), valor: n('pDescValor', 0) };
 }
@@ -591,7 +627,7 @@ function guardar() {
 
 function ligar() {
   $('modelo').onchange = e => escolherModelo(e.target.value, JSON.parse(localStorage.getItem(LS) || '{}'));
-  $('texto').oninput = () => { agendar(); atualizarPreco(); };
+  $('texto').oninput = () => { if (st.modelo?.letraUnica) { const l = [...$('texto').value.toUpperCase()].find(c => /[A-ZÇÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÑ]/.test(c)); $('texto').value = l || ''; } agendar(); atualizarPreco(); };
   $('fonte').onchange = e => { st.fonte = e.target.value; agendar(); };
   $('fonteFicheiro').onchange = async e => { const f = e.target.files[0]; if (!f) return; const font = opentype.parse(await f.arrayBuffer()); const nome = 'Minha: ' + f.name; st.fontCache[nome] = font; st.fontes.push({ nome, ficheiro: null, inteiras: true }); $('fonte').insertAdjacentHTML('beforeend', `<option>${nome}</option>`); $('fonte').value = nome; st.fonte = nome; agendar(); };
   $('nCores').onchange = () => { corPorOmissao(); };
@@ -655,7 +691,7 @@ const tituloItem = (it) => ehProduto(it) ? (it.titulo || 'Litofano curvo (foto d
 // 1.2.6: «porta-chaves» só quando o carrinho só tem porta-chaves; com o litofano passa a «artigo(s)»
 const soPortaChaves = () => !carrinho.some(it => ehProduto(it) && !it.pronto);
 const palavraUn = (n) => soPortaChaves() ? 'porta-chaves' : (n === 1 ? 'artigo' : 'artigos');
-const descItem = (it) => it.pronto ? (it.variante ? (it.varianteTipo === 'cor' ? 'Cor: ' : 'Variante: ') + it.variante : 'Porta-chaves pronto') : (ehProduto(it) ? (it.incluiCurto || it.inclui || []).join(' · ') : coresTexto(it.cores));
+const descItem = (it) => it.acabamento ? `${coresTexto(it.cores)} · ${it.acabamento}` : it.pronto ? (it.variante ? (it.varianteTipo === 'cor' ? 'Cor: ' : 'Variante: ') + it.variante : 'Porta-chaves pronto') : (ehProduto(it) ? (it.incluiCurto || it.inclui || []).join(' · ') : coresTexto(it.cores));
 function sairModoEdicao() {
   st.editandoItemId = null;
   if ($('editBanner')) $('editBanner').hidden = true;
@@ -781,6 +817,7 @@ async function adicionarAoCarrinho() {
     modeloId: m.id, modeloNome: m.nome, nomes: m.semTexto ? [] : nomes(), texto: m.semTexto ? '' : $('texto').value, fonte: m.semFonte ? null : st.fonte,
     params: structuredClone(st.params), nCores: nCores(), slots: st.slots.slice(0, nCores()), partSlots: { ...st.partSlots },
     cores: c.lista.map(x => ({ nome: nomeCurto(x.f.nome), cor: x.f.cor, partes: [...new Set(x.partes.map(t => t.replace(/\s*\(.*?\)/g, '').toLowerCase()))] })),
+    acabamento: acabamentoTexto(st.params),
     qtd: o.qtd, linhas: o.linhas.map(l => ({ nome: l.nome, unit: l.unit, detalhe: l.detalhe })),
     medidas: st.res.size.map(v => +v.toFixed(1)), thumb: renderPNG(640, 400, 'branco', 'image/jpeg'),
     imagem: m.entrada === 'imagem' && st.imagem ? { camadas: st.imagem.camadas } : null, criado: new Date().toISOString(),
@@ -954,7 +991,7 @@ async function ficheirosEncomenda({ cliente, telefone = '', notas = '', stl = fa
     fich.push({ nome: `${base}.3mf`, dados: await build3MF(window.JSZip, itens3, { titulo: `${cliente} - ${it.nomes.join(', ') || 'Logotipo'}` }) });
     if (stl) rs.forEach(r => { for (const p of partesParaExportar({ partes: r.partesDef || m.partes }, r, it.partSlots, nomesC)) fich.push({ nome: `STL/${base}_${nomeFicheiro(r.texto || 'logo')}_${nomeFicheiro(p.nome)}.stl`, dados: buildSTL([p.manifold]) }); });
     linhasResumo.push(`${i + 1}. ${tituloItem(it)} — ${it.modeloNome}${it.fonte ? ` — letra ${it.fonte}` : ''}`,
-      `   Cores: ${coresTexto(it.cores)}`, `   Quantidade: ${unidadesItem(it)} × ${euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length)} = ${euro(valorItem(it))}`,
+      `   Cores: ${coresTexto(it.cores)}${(it.acabamento || acabamentoTexto(it.params)) ? ' · Acabamento: ' + (it.acabamento || acabamentoTexto(it.params)) : ''}`, `   Quantidade: ${unidadesItem(it)} × ${euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length)} = ${euro(valorItem(it))}`,
       `   Medidas: ${it.medidas ? it.medidas.join(' × ') + ' mm' : '—'}   Ficheiro: ${base}.3mf`, `   Imprimir: ${unidadesItem(it)} un.  [ ] impresso   [ ] entregue`, '');
   }
   ckEstado('A gerar o PDF…');
@@ -1124,7 +1161,7 @@ const pcDoItem = (it) => it.pronto ? ({ m: it.modeloId, v: it.variante || '', q:
 async function payloadLoja(d) {
   const t = totaisLoja(); const itens = [];
   for (const it of carrinho) itens.push({ modeloId: it.modeloId, modeloNome: it.modeloNome, nomes: it.nomes, fonte: it.fonte, cores: it.cores, qtd: it.qtd, unidades: unidadesItem(it),
-    precoUnit: Math.round(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length * 100) / 100, subtotal: Math.round(valorItem(it) * 100) / 100, medidas: it.medidas, pc: pcDoItem(it), thumb: await reduzirThumb(it.thumb) });
+    precoUnit: Math.round(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length * 100) / 100, subtotal: Math.round(valorItem(it) * 100) / 100, medidas: it.medidas, acabamento: it.acabamento || acabamentoTexto(it.params), pc: pcDoItem(it), thumb: await reduzirThumb(it.thumb) });
   return { v: 2, origem: 'portachaves-online', versao: st.versao.versao, enviadoEm: new Date().toISOString(),
     cliente: { nome: d.nome, email: d.email, telemovel: d.tel },
     entrega: { id: d.entrega.id, nome: d.entrega.nome, portes: +d.entrega.portes || 0, ctt: !!d.entrega.ctt, morada: d.morada },
@@ -1134,7 +1171,7 @@ async function payloadLoja(d) {
 }
 function textoEncomendaLoja() {
   const d = dadosFormLoja(), t = totaisLoja(), L = ['Encomenda Nelson 3D', ''];
-  carrinho.forEach((it, i) => L.push(`${i + 1}) ${it.modeloNome} — ${tituloItem(it)}${it.fonte ? ' (letra ' + it.fonte + ')' : ''}`, `   Cores: ${coresTexto(it.cores)}`, `   ${unidadesItem(it)} un. = ${euro(valorItem(it))}` + (notaPar(it) ? ' (' + notaPar(it) + ')' : '')));
+  carrinho.forEach((it, i) => L.push(`${i + 1}) ${it.modeloNome} — ${tituloItem(it)}${it.fonte ? ' (letra ' + it.fonte + ')' : ''}`, `   Cores: ${coresTexto(it.cores)}${(it.acabamento || acabamentoTexto(it.params)) ? ' · Acabamento: ' + (it.acabamento || acabamentoTexto(it.params)) : ''}`, `   ${unidadesItem(it)} un. = ${euro(valorItem(it))}` + (notaPar(it) ? ' (' + notaPar(it) + ')' : '')));
   L.push('', `Porta-chaves: ${euro(t.subtotal)}`); if (t.desconto) L.push(`Desconto: −${euro(t.desconto)}`);
   L.push(`Entrega: ${d.entrega ? d.entrega.nome : '—'} (${euro(t.portes)})`, `TOTAL: ${euro(t.total)}`, '');
   if (d.morada) L.push('Morada de envio:', d.morada.destinatario, d.morada.morada, `${d.morada.codigoPostal} ${d.morada.localidade}`, '');

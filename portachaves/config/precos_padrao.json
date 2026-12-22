@@ -26,6 +26,12 @@
       "duasCores": 6,
       "manual": false
     },
+    "letra_articulada": {
+      "nome": "Letra articulada",
+      "umaCor": 5,
+      "duasCores": 6,
+      "manual": false
+    },
     "contorno": {
       "nome": "Nome com contorno",
       "umaCor": 4,
@@ -83,6 +89,7 @@
   },
   "extraCores34": 1,
   "extraCores58": 2,
+  "extraTextura": 1,
   "letras": {
     "limite": 6,
     "valor": 1,
