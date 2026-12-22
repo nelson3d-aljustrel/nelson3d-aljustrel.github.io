@@ -1,4 +1,4 @@
-// Modelo: Letra articulada personalizável (v4.3.1) — inicial maiúscula única em 3 faixas
+// Modelo: Letra articulada personalizável (v4.3.4) — inicial maiúscula única em 3 faixas
 // horizontais ligadas por 2 donuts fechados por junta (eixo horizontal X: as faixas fazem
 // pitch para a frente/trás). Geometria da prova v14 aprovada pelo Nelson (2026-12-22):
 // 35 × 53 mm, espessura 6,0 mm (corpo 4,8 + face 1,2, 1 troca de cor em z=4,8),
@@ -68,7 +68,7 @@ function padraoTextura(W, zona, tipo) {
 
 export default {
   id: 'letra_articulada',
-  versao: '4.3.1',
+  versao: '4.3.4',
   nome: 'Letra articulada (inicial personalizada)',
   descricao: 'A tua inicial em 3 faixas articuladas que abanam para a frente e para trás. Escolhe a letra, o tipo de letra, 2 cores e o acabamento: liso ou texturado. 35 × 53 mm, argola incluída.',
   maiusculas: true,
@@ -114,17 +114,67 @@ export default {
     const cuts = [letraH / 3, 2 * letraH / 3];
     const bandsY = [[0, cuts[0]], [cuts[0] + GAP, cuts[1] + GAP], [cuts[1] + 2 * GAP, ALT]];
     const offsets = [0, GAP, 2 * GAP];
-    const bandShapes = bandsY.map(([y0, y1], i) =>
-      letra.intersect(rect(W, minx - 5, y0 - offsets[i], maxx + 5, y1 - offsets[i])).translate([0, offsets[i]]));
+    const bandShapes = bandsY.map(([y0, y1], i) => {
+      const s = letra.intersect(rect(W, minx - 5, y0 - offsets[i], maxx + 5, y1 - offsets[i])).translate([0, offsets[i]]);
+      // descarta lascas minúsculas no corte (ex.: ponta do T a espreitar na faixa do
+      // meio) — ficavam como peça solta de ~1 mm³. Ilhas a sério (cedilha) ficam.
+      const comps = s.decompose().filter(c => c.area() >= 2.0);
+      if (!comps.length) return s;
+      return comps.reduce((acc, c) => acc.add(c), comps[0]);
+    });
     const pivotsY = [cuts[0] + GAP / 2, cuts[1] + 1.5 * GAP];
 
-    let cx = Math.min(Math.max(0.31 * letraW, 9.0), letraW / 2 - (CON_W / 2 + 0.2));
-    let conectores = 2;
-    if (letraW < 30 || cx < 9.0) { conectores = 1; avisos.push('Letra estreita: 1 articulação centrada por junta (2 não cabem com resistência).'); }
-    const conX = conectores === 2 ? [-cx, cx] : [0];
+    // --- posição dos conectores SOBRE as hastes reais de cada junta (4.3.4) ---
+    // Antes iam em posições fixas (±0,31×largura) e em letras como Y/A ficavam a
+    // flutuar fora da letra, desligados. Agora, por junta, amostramos o material
+    // real nas tiras de ancoragem (4,5 mm junto ao corte, em cima e em baixo) e
+    // escolhemos os x onde o braço das bochechas E o pescoço do donut intersectam
+    // material a sério, penalizando protrusão para fora da silhueta. Se só houver
+    // 1 sítio válido (haste única: I, T, Y em baixo, A em cima…), vai 1 articulação
+    // centrada nessa haste, com aviso — nunca conector a flutuar.
+    const areaSobre = (tira, x0, x1, y0, y1) => {
+      const inter = tira.intersect(rect(W, x0, y0, x1, y1));
+      return inter.isEmpty() ? 0 : inter.area();
+    };
+    const escolherConectores = (j) => {
+      const yBaixo = bandsY[j][1], yCima = bandsY[j + 1][0];
+      const tiraBaixo = bandShapes[j].intersect(rect(W, minx - 6, yBaixo - 4.5, maxx + 6, yBaixo));
+      const tiraCima = bandShapes[j + 1].intersect(rect(W, minx - 6, yCima, maxx + 6, yCima + 4.5));
+      // intervalos de material junto ao corte: a pegada do conector tem de caber
+      // numa haste (±2 mm), senão fica a flutuar ao lado dela (ex.: Y em baixo)
+      const intervalos = (tira, y0, y1) => tira.intersect(rect(W, minx - 6, y0, maxx + 6, y1))
+        .decompose().map(c => c.bounds()).map(b => [b.min[0], b.max[0]]);
+      const intBaixo = intervalos(tiraBaixo, yBaixo - 1.2, yBaixo);
+      const intCima = intervalos(tiraCima, yCima, yCima + 1.2);
+      const cabe = (ints, x0, x1) => ints.some(([a, b]) => x0 >= a - 2.0 && x1 <= b + 2.0);
+      const cands = [];
+      for (let x = minx + 1; x <= maxx - 1 + 1e-6; x += 0.25) {
+        const arm = areaSobre(tiraBaixo, x - CON_W / 2, x + CON_W / 2, yBaixo - 4.5, yBaixo);
+        const neck = areaSobre(tiraCima, x - KNUCKLE / 2, x + KNUCKLE / 2, yCima, yCima + 4.5);
+        const protrusao = Math.max(0, minx - (x - CON_W / 2)) + Math.max(0, (x + CON_W / 2) - maxx);
+        const score = Math.min(arm / (CON_W * 4.5), neck / (KNUCKLE * 4.5)) - 0.06 * protrusao;
+        cands.push({ x, arm, neck, score,
+          cabe: cabe(intBaixo, x - CON_W / 2, x + CON_W / 2) && cabe(intCima, x - KNUCKLE / 2, x + KNUCKLE / 2) });
+      }
+      const validos = cands.filter(c => c.arm >= 20 && c.neck >= 11 && c.cabe);
+      let melhorPar = null;
+      for (let a = 0; a < validos.length; a++) for (let b = a + 1; b < validos.length; b++) {
+        const sep = validos[b].x - validos[a].x;
+        if (sep < CON_W + 1.4) continue;
+        const total = validos[a].score + validos[b].score + Math.min(sep, 24) * 0.004;
+        if (!melhorPar || total > melhorPar.total) melhorPar = { total, xs: [validos[a].x, validos[b].x] };
+      }
+      if (melhorPar) return melhorPar.xs;
+      const pool = validos.length ? validos : cands;
+      const melhor = pool.reduce((m, c) => (c.score > m.score ? c : m), pool[0]);
+      return [melhor.x];
+    };
+    const conXPorJunta = [escolherConectores(0), escolherConectores(1)];
+    const conectores = Math.min(conXPorJunta[0].length, conXPorJunta[1].length);
+    if (conectores < 2) avisos.push('Nesta letra/fonte uma das juntas só tem uma haste com material para ancorar: 1 articulação centrada nessa haste (resistente e sem peças soltas).');
 
     // --- junta donut (perfil YZ extrudido em X) ---
-    const donutGeom = pivotsY.map(oy => conX.map(x => {
+    const donutGeom = pivotsY.map((oy, j) => conXPorJunta[j].map(x => {
       const outerP = disco(W, oy, ZC, R_OUT).intersect(rect(W, oy - R_OUT - 1, 0, oy + R_OUT + 1, ZC + R_OUT + 1));
       const holeP = disco(W, oy, ZC, R_IN);
       const ring = prismX(W, outerP.subtract(holeP), x - KNUCKLE / 2, x + KNUCKLE / 2);
@@ -144,16 +194,27 @@ export default {
     }));
 
     // --- meio-donut/olhal da argola (topo esquerdo, z 0–2,5, cor do corpo) ---
-    const topo = bandShapes[2].intersect(rect(W, minx - 5, ALT - 6, maxx + 5, ALT + 1));
-    let eyeCx = minx + 4.15;
-    if (!topo.isEmpty()) {
-      // intervalo de material mais à esquerda junto ao topo
-      const fatia = bandShapes[2].intersect(rect(W, minx - 5, ALT - 2.2, maxx + 5, ALT + 1));
-      const comps = (fatia.isEmpty() ? topo : fatia).decompose().map(c => c.bounds())
-        .sort((a, b) => a.min[0] - b.min[0]);
-      if (comps.length) eyeCx = (comps[0].min[0] + comps[0].max[0]) / 2;
-    }
     const eyeCy = ALT - 0.2; // 52,8: abertura livre do furo acima da aresta = 1,95 mm
+    // olhal ancorado em material real do topo (4.3.4): o mais à esquerda possível
+    // sem ficar desligado — maximiza a interseção do anel com a faixa de cima,
+    // penalizando afastamento da esquerda.
+    let eyeCx = minx + 4.15, melhorEye = -Infinity, maiorArea = -1;
+    for (let x = minx + 1.5; x <= maxx - 1.5 + 1e-6; x += 0.25) {
+      const anel = disco(W, x, eyeCy, 4.15).subtract(disco(W, x, eyeCy, 2.15));
+      const inter = anel.intersect(bandShapes[2]);
+      const area = inter.isEmpty() ? 0 : inter.area();
+      if (area > maiorArea) { maiorArea = area; }
+      if (area < 12) continue; // ancoragem mínima: nunca olhal desligado (ex.: J)
+      const score = area - 0.8 * (x - minx);
+      if (score > melhorEye) { melhorEye = score; eyeCx = x; }
+    }
+    if (melhorEye === -Infinity) { // sem sítio com 12 mm²: o de maior interseção
+      for (let x = minx + 1.5; x <= maxx - 1.5 + 1e-6; x += 0.25) {
+        const anel = disco(W, x, eyeCy, 4.15).subtract(disco(W, x, eyeCy, 2.15));
+        const inter = anel.intersect(bandShapes[2]);
+        if (!inter.isEmpty() && inter.area() >= maiorArea - 1e-6) { eyeCx = x; break; }
+      }
+    }
     const eye = disco(W, eyeCx, eyeCy, 4.15).subtract(disco(W, eyeCx, eyeCy, 2.15)).extrude(2.5);
 
     const texturado = p.acabamento === 'texturado';
@@ -162,19 +223,41 @@ export default {
     for (let i = 0; i < 3; i++) {
       const [y0, y1] = bandsY[i], shape = bandShapes[i];
       let full = shape.extrude(BODY);
-      // pontes traseiras só se a faixa tiver ilhas soltas (ex.: acento, cedilha) — ligam sem tapar a frente
+      // Ilhas da faixa (ex.: braços do V, cedilha do Ç): as que estão ancoradas por
+      // um conector/olhal são sub-peças articuladas legítimas — sem pontes a espreitar
+      // dos lados (4.3.4). Só as ilhas sem ancoragem (cedilha) levam ponte traseira
+      // até à ilha principal.
       const ilhas = shape.decompose().filter(c => c.area() > 0.5).sort((a, b) => b.area() - a.area());
       if (ilhas.length > 1) {
-        for (const edgeY of [...(i < 2 ? [y1 - 2.2] : []), ...(i > 0 ? [y0 + 2.2] : [])])
-          full = full.add(capsula(W, minx + 3, edgeY, maxx - 3, edgeY, 4.4).extrude(1.0));
-        const mainB = ilhas[0].bounds();
-        for (const isl of ilhas.slice(1)) {
-          const ib = isl.bounds(), icx = (ib.min[0] + ib.max[0]) / 2, icy = (ib.min[1] + ib.max[1]) / 2;
-          const ty = Math.max(mainB.min[1] + 1, Math.min(mainB.max[1] - 1, icy));
-          const tx = Math.max(mainB.min[0] + 1, Math.min(mainB.max[0] - 1, icx));
-          full = full.add(capsula(W, icx, icy, tx, ty, 2.2).extrude(1.6));
+        const ancoras = [];
+        if (i < 2) for (const x of conXPorJunta[i]) ancoras.push(rect(W, x - CON_W / 2, y1 - 4.5, x + CON_W / 2, y1));
+        if (i > 0) for (const x of conXPorJunta[i - 1]) ancoras.push(rect(W, x - KNUCKLE / 2, y0, x + KNUCKLE / 2, y0 + 4.5));
+        // o olhal NÃO conta como âncora: não liga à faixa vizinha (haste esquerda
+        // do W ficava solta só com o olhal) — essa ilha leva ponte como as outras
+        const ancorada = (isl) => ancoras.some(a => { const inter = isl.intersect(a); return !inter.isEmpty() && inter.area() >= 4; });
+        // ponto dentro do material da ilha, o mais perto do alvo (o centro da caixa
+        // de uma haste inclinada pode cair fora da letra e a ponte falhava)
+        const pontoDentro = (isl, tx, ty) => {
+          const b = isl.bounds(); let melhor = null, md = Infinity;
+          for (let x = b.min[0] + 0.5; x <= b.max[0]; x += 0.5)
+            for (let y = b.min[1] + 0.5; y <= b.max[1]; y += 0.5) {
+              const inter = isl.intersect(disco(W, x, y, 0.35, 16));
+              if (inter.isEmpty() || inter.area() < 0.25) continue;
+              const d = Math.hypot(x - tx, y - ty);
+              if (d < md) { md = d; melhor = [x, y]; }
+            }
+          return melhor || [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2];
+        };
+        let pontes = 0;
+        const alvo = ilhas.find(ancorada) || ilhas[0];
+        for (const isl of ilhas) {
+          if (isl === alvo || ancorada(isl)) continue;
+          const [icx, icy] = pontoDentro(isl, 0, (y0 + y1) / 2);
+          const [mcx, mcy] = pontoDentro(alvo, icx, icy);
+          full = full.add(capsula(W, icx, icy, mcx, mcy, 2.2).extrude(1.6));
+          pontes++;
         }
-        avisos.push('Ligámos automaticamente uma parte solta da letra (acento/cedilha) para a peça sair resistente.');
+        if (pontes) avisos.push('Ligámos automaticamente uma parte solta da letra (cedilha) para a peça sair resistente.');
       }
       // face com chanfro em degraus
       let face = shape.extrude(FACE - 0.36).translate([0, 0, BODY]);
@@ -205,10 +288,13 @@ export default {
     }
     return {
       pieces, avisos, texto: ch,
+      // braços separados de letras como V/W/Y são sub-peças ancoradas nos
+      // conectores (validadas na matriz 4.3.4), não partes soltas
+      ignorarSoltas: true,
       info: {
         'Letra': ch, 'Medidas': '35 × 53 mm (espessura 6,0 mm)',
         'Acabamento': texturado ? `Texturado — ${TEXTURAS[textura]}` : 'Liso',
-        'Articulações': `${conectores} por junta (donut Ø6,8, pino Ø3,2, folga 0,55 mm) — abanam para a frente/trás`,
+        'Articulações': `${conXPorJunta[0].length}+${conXPorJunta[1].length} (donut Ø6,8, pino Ø3,2, folga 0,55 mm, ancoradas nas hastes) — abanam para a frente/trás`,
         'Argola': 'meio-donut no topo (furo Ø4,3, parede 2,0 mm), argola incluída',
         'Cores': 'corpo + face (1 troca de cor)',
       },
