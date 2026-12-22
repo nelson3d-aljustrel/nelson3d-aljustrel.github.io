@@ -12,8 +12,22 @@
     { "nome": "Concert One", "ficheiro": "ConcertOne-Regular.ttf", "inteiras": true },
     { "nome": "Rubik Mono One", "ficheiro": "RubikMonoOne-Regular.ttf", "inteiras": true },
     { "nome": "Chewy", "ficheiro": "Chewy-Regular.ttf", "inteiras": true },
+    { "nome": "Fredoka", "ficheiro": "Fredoka-SemiBold.ttf", "inteiras": true },
+    { "nome": "Baloo 2", "ficheiro": "Baloo2-ExtraBold.ttf", "inteiras": true },
+    { "nome": "Lilita One", "ficheiro": "LilitaOne-Regular.ttf", "inteiras": true },
+    { "nome": "Paytone One", "ficheiro": "PaytoneOne-Regular.ttf", "inteiras": true },
+    { "nome": "Alfa Slab One", "ficheiro": "AlfaSlabOne-Regular.ttf", "inteiras": true },
+    { "nome": "Bowlby One", "ficheiro": "BowlbyOne-Regular.ttf", "inteiras": true },
+    { "nome": "Carter One", "ficheiro": "CarterOne-Regular.ttf", "inteiras": true },
+    { "nome": "Ranchers", "ficheiro": "Ranchers-Regular.ttf", "inteiras": true },
+    { "nome": "Passion One", "ficheiro": "PassionOne-Regular.ttf", "inteiras": true },
+    { "nome": "Fugaz One", "ficheiro": "FugazOne-Regular.ttf", "inteiras": true },
+    { "nome": "Changa One", "ficheiro": "ChangaOne-Regular.ttf", "inteiras": true },
     { "nome": "Lobster", "ficheiro": "Lobster-Regular.ttf", "inteiras": false },
     { "nome": "Pacifico", "ficheiro": "Pacifico-Regular.ttf", "inteiras": false },
-    { "nome": "Great Vibes", "ficheiro": "GreatVibes-Regular.ttf", "inteiras": false }
+    { "nome": "Great Vibes", "ficheiro": "GreatVibes-Regular.ttf", "inteiras": false },
+    { "nome": "Satisfy", "ficheiro": "Satisfy-Regular.ttf", "inteiras": false },
+    { "nome": "Dancing Script", "ficheiro": "DancingScript-Bold.ttf", "inteiras": false },
+    { "nome": "Caveat", "ficheiro": "Caveat-Bold.ttf", "inteiras": false }
   ]
 }
