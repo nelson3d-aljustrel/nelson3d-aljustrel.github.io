@@ -1,4 +1,4 @@
-// Modelo: Letra articulada personalizável (v4.3.0) — inicial maiúscula única em 3 faixas
+// Modelo: Letra articulada personalizável (v4.3.1) — inicial maiúscula única em 3 faixas
 // horizontais ligadas por 2 donuts fechados por junta (eixo horizontal X: as faixas fazem
 // pitch para a frente/trás). Geometria da prova v14 aprovada pelo Nelson (2026-12-22):
 // 35 × 53 mm, espessura 6,0 mm (corpo 4,8 + face 1,2, 1 troca de cor em z=4,8),
@@ -68,7 +68,7 @@ function padraoTextura(W, zona, tipo) {
 
 export default {
   id: 'letra_articulada',
-  versao: '4.3.0',
+  versao: '4.3.1',
   nome: 'Letra articulada (inicial personalizada)',
   descricao: 'A tua inicial em 3 faixas articuladas que abanam para a frente e para trás. Escolhe a letra, o tipo de letra, 2 cores e o acabamento: liso ou texturado. 35 × 53 mm, argola incluída.',
   maiusculas: true,

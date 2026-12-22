@@ -95,11 +95,13 @@ const fil = (id) => st.filamentos.find(f => f.id === id) || st.filamentos[0];
 const nCores = () => +$('nCores').value;
 
 async function escolherModelo(id, salvo = {}) {
-  st.modelo = st.modelos.find(m => m.id === id); const m = st.modelo;
+  st.modelo = st.modelos.find(m => m.id === id) || st.modelos[0]; const m = st.modelo; id = m.id;
   $('modelo').value = id; $('modeloDesc').textContent = m.descricao || '';
   { const sm = $('secTexto').querySelector('label small'); if (sm) sm.textContent = m.ajudaTexto || (CLIENTE ? '(um nome por linha = um porta-chaves por nome)' : '(um por linha = vários porta-chaves no mesmo 3MF)'); $('texto').rows = m.linhasJuntas ? 5 : 2;
     if ($('textoRotulo')) $('textoRotulo').textContent = m.rotuloTexto || 'Nome(s)';
-    $('texto').maxLength = m.letraUnica ? 1 : -1;
+    // 4.3.1: maxLength=-1 lança exceção (modelo por defeito sem letraUnica rebentava o arranque);
+    // sem limite = remover o atributo maxlength
+    if (m.letraUnica) $('texto').maxLength = 1; else $('texto').removeAttribute('maxlength');
     // fontes: modelos de letra inteira só mostram fontes display (sem cursivas)
     const fontesVis = st.fontes.filter(f => !m.fontesInteiras || f.inteiras);
     $('fonte').innerHTML = fontesVis.map(f => `<option value="${f.nome}">${f.nome}${f.inteiras ? '' : ' (cursiva)'}</option>`).join('');
@@ -299,6 +301,16 @@ function infoPainel() {
 }
 
 // ---------- 3D ----------
+// 4.3.1: sincroniza renderer + aspeto com o tamanho real do contentor (ignora 0×0 escondido)
+function sincronizarCanvas() {
+  const el = $('canvas3d'); if (!el || !renderer || !camera) return false;
+  const w = el.clientWidth, h = el.clientHeight;
+  if (!(w > 0 && h > 0)) return false;
+  if (renderer.domElement.clientWidth !== w || renderer.domElement.clientHeight !== h) renderer.setSize(w, h);
+  const asp = w / h;
+  if (Math.abs(camera.aspect - asp) > 1e-4) { camera.aspect = asp; camera.updateProjectionMatrix(); }
+  return true;
+}
 function initThree() {
   const el = $('canvas3d');
   renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
@@ -310,6 +322,8 @@ function initThree() {
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8890a0, 0.65));
   const d = new THREE.DirectionalLight(0xffffff, 1.6); d.position.set(-60, -90, 160); scene.add(d);
   const grid = new THREE.GridHelper(400, 40, 0xdccbb4, 0xede2d3); grid.rotation.x = Math.PI / 2; grid.position.z = -0.01; grid.name = 'grelha'; scene.add(grid);
+  camera.up.set(0, 0, 1); // 4.3.1: ANTES do OrbitControls (ele fixa o eixo «up» na construção;
+  // com up=Y por omissão e câmara up=Z, orbitar/repor vista ficava desenquadrado)
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
@@ -317,13 +331,15 @@ function initThree() {
   controls.zoomSpeed = 0.75;
   controls.panSpeed = 0.65;
   controls.minDistance = 25;
-  controls.maxDistance = 420;
+  controls.maxDistance = 600;
   controls.maxPolarAngle = Math.PI * 0.88;
   controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
   renderer.domElement.style.touchAction = 'none';
-  camera.up.set(0, 0, 1);
-  const resize = () => { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
-  window.addEventListener('resize', resize); resize();
+  sincronizarCanvas();
+  window.addEventListener('resize', sincronizarCanvas);
+  // 4.3.1: o canvas muda de tamanho com o layout (área escondida/mostrada, secções que
+  // aparecem) sem resize da janela — manter renderer/aspeto sempre sincronizados
+  if (window.ResizeObserver) new ResizeObserver(() => sincronizarCanvas()).observe(el);
   const loop = () => { requestAnimationFrame(loop); animar(); controls.update(); renderer.render(scene, camera); }; loop();
 }
 
@@ -371,7 +387,9 @@ function mostrar(res) {
   if ($('lblAnimar')) $('lblAnimar').hidden = !articulado;
   if (!articulado && $('animar')) $('animar').checked = false;
   const key = res.size.map(v => Math.round(v)).join('x') + st.modelo.id;
-  if (key !== ultimoTamanho) { ultimoTamanho = key; vista('iso'); }
+  // 4.3.1: letra articulada reenquadra sempre (troca de fonte/letra/textura tem o mesmo
+  // tamanho arredondado e antes não reenquadrava — as 3 faixas têm de ficar visíveis)
+  if (key !== ultimoTamanho || st.modelo.id === 'letra_articulada') { ultimoTamanho = key; vista('iso'); }
 }
 function recolorir() { atualizarPreco(); if (!grupo) return; mostrarLimpeza(); grupo.traverse(o => { if (o.isMesh) { o.material.dispose(); o.material = material(fil(st.slots[(st.partSlots[o.userData.parte] || 1) - 1])); } }); }
 function animar() {
@@ -380,14 +398,45 @@ function animar() {
     const a = st.pose != null ? (ax.x ? st.pose * (pv.userData.i % 2 ? 1 : -1) : st.pose * 0.35 * Math.sin(pv.userData.i * 1.3)) : (on ? amp * Math.sin(t * 1.6 + pv.userData.i * 0.9) : 0);
     pv.quaternion.setFromAxisAngle(ax, a); }
 }
+// 4.3.1: enquadramento pela caixa real da peça projetada no ecrã (antes: fórmula por
+// size[] com aspeto que podia estar velho/errado → peça gigante e cortada, e «Repor
+// vista»/«Cima» repetiam o mesmo erro). Devolve o centro para o alvo dos controlos.
 function enquadrar(cam, tipo, aspect = cam.aspect) {
-  const s = st.res ? st.res.size : [80, 20, 10]; const tv = Math.tan(cam.fov * Math.PI / 360);
-  const R = Math.max((s[0] / 2) / (tv * aspect), (Math.max(s[1], s[2]) * 1.3 / 2) / tv) * 1.18;
-  const dir = tipo === 'frente' ? [0, -1, 0.25] : tipo === 'topo' ? [0, -0.0001, 1] : [-0.25, -0.75, 0.62];
-  const v = new THREE.Vector3(...dir).normalize().multiplyScalar(R * 1.05);
-  cam.position.set(v.x, v.y, v.z + s[2] / 2); cam.up.set(0, 0, 1); cam.lookAt(0, 0, s[2] / 2);
+  const s = st.res ? st.res.size : [80, 20, 10];
+  let caixa = null;
+  if (grupo) { grupo.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(grupo); if (!b.isEmpty() && isFinite(b.min.x + b.max.x)) caixa = b; }
+  if (!caixa) caixa = new THREE.Box3(new THREE.Vector3(-s[0] / 2, -s[1] / 2, 0), new THREE.Vector3(s[0] / 2, s[1] / 2, s[2]));
+  const centro = caixa.getCenter(new THREE.Vector3());
+  const asp = (isFinite(aspect) && aspect > 0) ? aspect : 1;
+  const dir = new THREE.Vector3(...(tipo === 'frente' ? [0, -1, 0.25] : tipo === 'topo' ? [0, -0.02, 1] : [-0.25, -0.75, 0.62])).normalize();
+  const upRef = tipo === 'topo' ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
+  const direita = new THREE.Vector3().crossVectors(upRef, dir).normalize();
+  const cima = new THREE.Vector3().crossVectors(dir, direita).normalize();
+  const tv = Math.tan(cam.fov * Math.PI / 360); // meia-altura visível por unidade de distância
+  let dist = 10;
+  for (const x of [caixa.min.x, caixa.max.x]) for (const y of [caixa.min.y, caixa.max.y]) for (const z of [caixa.min.z, caixa.max.z]) {
+    const p = new THREE.Vector3(x, y, z).sub(centro);
+    const prof = p.dot(dir); // quanto o canto avança para a câmara
+    dist = Math.max(dist, Math.abs(p.dot(cima)) / tv + prof, Math.abs(p.dot(direita)) / (tv * asp) + prof);
+  }
+  dist *= 1.15; // margem
+  cam.up.set(0, 0, 1); cam.zoom = 1; cam.aspect = asp; cam.updateProjectionMatrix();
+  cam.position.copy(centro).addScaledVector(dir, dist);
+  cam.lookAt(centro);
+  return centro;
 }
-function vista(t) { const d = controls.enableDamping; controls.enableDamping = false; controls.update(); enquadrar(camera, t); controls.target.set(0, 0, (st.res ? st.res.size[2] : 0) / 2); controls.update(); controls.enableDamping = d; }
+function vista(t) {
+  sincronizarCanvas(); // aspeto/tamanho reais antes de enquadrar (layout pode ter mudado)
+  const d = controls.enableDamping; controls.enableDamping = false;
+  // limpa deltas/zoom/pan residuais do damping para o repor ser mesmo um repor
+  if (controls._sphericalDelta) controls._sphericalDelta.set(0, 0, 0);
+  if (controls._panOffset) controls._panOffset.set(0, 0, 0);
+  controls._scale = 1;
+  const centro = enquadrar(camera, t);
+  controls.target.copy(centro);
+  controls.update();
+  controls.enableDamping = d;
+}
 
 export function renderPNG(w = 2400, h = 1600, fundo = 'branco', fmt = 'image/png', vistaR = 'iso') {
   const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
@@ -1223,7 +1272,7 @@ function irParaArea(area) {
   document.querySelectorAll('.navBtn[data-area]').forEach(b => b.classList.toggle('ativo', b.dataset.area === alvo));
   if ($('barraMobile')) $('barraMobile').hidden = (alvo !== 'personalizaveis');
   if (alvo === 'personalizaveis') {
-    requestAnimationFrame(() => { window.dispatchEvent(new Event('resize')); if (st.res) vista('iso'); });
+    requestAnimationFrame(() => requestAnimationFrame(() => { sincronizarCanvas(); if (st.res) vista('iso'); })); // 4.3.1: layout assente antes de enquadrar
   }
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
