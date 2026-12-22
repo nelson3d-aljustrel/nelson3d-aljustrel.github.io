@@ -300,6 +300,15 @@ html[data-modo=cliente] #topo{
   background:var(--n3-creme);border-bottom:1px solid var(--n3-borda);color:var(--n3-cast);
 }
 html[data-modo=cliente] #canvas3d{background:var(--n3-creme-fundo);position:relative;min-height:420px}
+/* 4.3.2: desktop cliente — a vista 3D fica presa à altura visível da janela.
+   Antes esticava pela altura total do painel lateral (muito mais alto que a
+   viewport): o canvas ficava altíssimo, a peça centrava abaixo da dobra e a
+   faixa inferior da Letra Articulada ficava cortada sem fazer scroll. */
+@media (min-width:861px){
+  html[data-modo=cliente] main{align-items:flex-start}
+  html[data-modo=cliente] #vista{position:sticky;top:68px;height:calc(100dvh - 112px);min-height:340px}
+  html[data-modo=cliente] #canvas3d{min-height:0}
+}
 html[data-modo=cliente] .precobox{background:var(--n3-creme);border-color:var(--n3-ouro);color:var(--n3-cast)}
 html[data-modo=cliente] select,html[data-modo=cliente] input,html[data-modo=cliente] textarea{
   background:#FFFDF9;border:1.5px solid var(--n3-borda);color:var(--n3-cast);

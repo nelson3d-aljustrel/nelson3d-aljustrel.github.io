@@ -389,7 +389,13 @@ function mostrar(res) {
   const key = res.size.map(v => Math.round(v)).join('x') + st.modelo.id;
   // 4.3.1: letra articulada reenquadra sempre (troca de fonte/letra/textura tem o mesmo
   // tamanho arredondado e antes não reenquadrava — as 3 faixas têm de ficar visíveis)
-  if (key !== ultimoTamanho || st.modelo.id === 'letra_articulada') { ultimoTamanho = key; vista('iso'); }
+  if (key !== ultimoTamanho || st.modelo.id === 'letra_articulada') {
+    ultimoTamanho = key; vista('iso');
+    // 4.3.2: reenquadrar outra vez com o layout assente — secções do painel que
+    // aparecem/mudam depois de gerar alteravam a altura do canvas e a peça
+    // ficava grande e baixa, com a faixa inferior cortada abaixo da dobra
+    requestAnimationFrame(() => requestAnimationFrame(() => { sincronizarCanvas(); vista('iso'); }));
+  }
 }
 function recolorir() { atualizarPreco(); if (!grupo) return; mostrarLimpeza(); grupo.traverse(o => { if (o.isMesh) { o.material.dispose(); o.material = material(fil(st.slots[(st.partSlots[o.userData.parte] || 1) - 1])); } }); }
 function animar() {
@@ -419,11 +425,28 @@ function enquadrar(cam, tipo, aspect = cam.aspect) {
     const prof = p.dot(dir); // quanto o canto avança para a câmara
     dist = Math.max(dist, Math.abs(p.dot(cima)) / tv + prof, Math.abs(p.dot(direita)) / (tv * asp) + prof);
   }
-  dist *= 1.15; // margem
+  dist *= 1.28; // 4.3.2: margem confortável (antes 1.15 — peça encostada aos bordos)
+  // 4.3.2: enquadrar para a área VISÍVEL da janela, não só para o canvas. Se o
+  // canvas estiver parcialmente fora do ecrã (mais alto que a viewport ou a
+  // começar abaixo da dobra), encolhe a peça para a fração visível e centra-a
+  // nela — as 3 faixas + meio-donut ficam visíveis sem scroll.
+  let alvo = centro;
+  if (cam === camera && typeof window !== 'undefined') {
+    const el = $('canvas3d'), r = el && el.getBoundingClientRect();
+    if (r && r.height > 0) {
+      const vt = Math.max(r.top, 0), vb = Math.min(r.bottom, window.innerHeight);
+      if (vb > vt && vb - vt < r.height - 1) {
+        const frac = (vb - vt) / r.height;
+        dist /= frac;
+        const deltaPx = (r.top + r.bottom) / 2 - (vt + vb) / 2; // centro do canvas vs centro visível
+        alvo = centro.clone().addScaledVector(cima, -(2 * deltaPx / r.height) * dist * tv);
+      }
+    }
+  }
   cam.up.set(0, 0, 1); cam.zoom = 1; cam.aspect = asp; cam.updateProjectionMatrix();
-  cam.position.copy(centro).addScaledVector(dir, dist);
-  cam.lookAt(centro);
-  return centro;
+  cam.position.copy(alvo).addScaledVector(dir, dist);
+  cam.lookAt(alvo);
+  return alvo;
 }
 function vista(t) {
   sincronizarCanvas(); // aspeto/tamanho reais antes de enquadrar (layout pode ter mudado)
