@@ -1,5 +1,5 @@
 {
-  "versao": "4.3.4",
-  "data": "2026-12-22",
-  "notas": "4.3.4: Letra Articulada — articulações ancoradas nas hastes reais de cada letra/fonte (antes iam em posições fixas e em letras como Y/A ficavam fora da letra, desligadas). Cada junta escolhe os sítios com material a sério em cima e em baixo; quando só há uma haste (ex.: Y em baixo, I, T, J) vai 1 articulação centrada nela, com aviso. Olhal da argola também ancorado no material do topo. Validado em todas as letras A–Z+Ç × 22 fontes: sem peças soltas nem sobreposições. Preços iguais: 5,00 € (1 cor liso), 6,00 € (2 cores liso ou 1 cor texturado), 7,00 € (2 cores texturado)."
+ "versao": "4.3.5",
+ "data": "2026-12-24",
+ "notas": "4.3.5: novo produto pronto Porta-chaves Capacete de Bombeiro (5,90 €, stock limitado a 2 unidades) em Produtos prontos."
 }
