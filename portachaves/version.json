@@ -1,5 +1,5 @@
 {
-  "versao": "4.4.1",
+  "versao": "4.4.2",
   "data": "2026-12-28",
-  "notas": "4.4.1: modelos de nomes corrigidos (elos redondos com braço subido e folga 0,60; capa de cor de 1,76 mm em elos/giratório/articulado/flexível/contorno, contorno em modo topo com aresta boleada) para acabamento limpo com o processo Topo Limpo 0,16. Inclui o personalizável «Nome pin» (nome em relevo sobre base de contorno, pino(s) atrás, +0,90 € por pino) e mantém Marco N2 e spinner da 4.3.13."
+  "notas": "4.4.2: correção — trocar entre artigos com pré-visualização 3D (spinner ↔ Marco N2) já não parte o cartão: o canvas 3D volta ao sítio antes de a vitrine ser refeita, por isso painel, preço (Marco 4,00 € sem nome / 5,00 € com nome) e pré-visualização atualizam sempre. Inclui tudo da 4.4.1 (modelos de nomes corrigidos, Nome pin, Marco N2 e spinner)."
 }

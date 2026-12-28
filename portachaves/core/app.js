@@ -118,8 +118,12 @@ async function escolherModelo(id, salvo = {}) {
   const P = !!m.produto; // 1.2.6: artigo de preço fixo (litofano) — sem peças geradas
   $('secMedidas').hidden = P; $('secCores').hidden = P; if ($('grpExportar')) $('grpExportar').hidden = P; $('topoBotoes').hidden = P; $('secProduto').hidden = !P;
   const preview = !!(P && m.produto.preview3d); // 4.3.8: spinner mostra render 3D no cartão
-  if (!preview) reporCanvas();
-  $('canvas3d').hidden = P && !preview; $('vitrine').hidden = !P; $('info').hidden = P;
+  // 4.4.2: repor SEMPRE o canvas em casa antes de trocar de cartão. Ao passar de um
+  // artigo com preview (spinner) para outro (Marco N2), o innerHTML da vitrine
+  // destruía o #canvas3d que lá vivia e o mostrarProduto rebentava no appendChild,
+  // deixando painel/preço do artigo anterior e a pré-visualização vazia.
+  reporCanvas();
+  if ($('canvas3d')) $('canvas3d').hidden = P && !preview; $('vitrine').hidden = !P; $('info').hidden = P;
   if (P) { st.partSlots = {}; st.params = {}; await mostrarProduto(m, salvo); guardar(); return; }
   window.dispatchEvent(new Event('resize')); // o canvas pode ter estado escondido (artigo de preço fixo)
   const pm = (salvo.paramsPorModelo || JSON.parse(localStorage.getItem(LS) || '{}').paramsPorModelo || {})[id] || {};
@@ -231,6 +235,7 @@ async function mostrarProduto(m, salvo = {}) {
     ? `<div class="preview3d" id="vPreview"></div><p class="previewNota">${esc(P.previewNota || 'Pré-visualização 3D — escreve o nome, escolhe as cores e roda com o dedo/rato para veres o teu spinner.')}</p>`
     : `<img class="grande" src="${P.imagens[0].src}" alt="${esc(P.imagens[0].alt)}">
       <div class="mini">${P.imagens.map((im, i) => `<img src="${im.src}" alt="${esc(im.alt)}" title="${esc(im.alt)}" data-i="${i}" class="${i ? '' : 'sel'}">`).join('')}</div>`;
+  reporCanvas(); // 4.4.2: o canvas sai da vitrine antes do innerHTML o destruir (spinner→Marco)
   v.innerHTML = `<div class="cartao"><div class="galeria">${galeria}</div>
     <div class="det"><h2>${esc(P.titulo)}</h2><div class="sub">${esc(P.subtitulo || '')}</div>
       <div class="preco" id="vPreco">—</div><div class="selo">${esc(P.selo || 'Preço fixo · vela LED incluída')}</div>
@@ -242,9 +247,11 @@ async function mostrarProduto(m, salvo = {}) {
   v.querySelectorAll('.mini img').forEach(im => im.onclick = () => { v.querySelector('.grande').src = im.src; v.querySelector('.grande').alt = im.alt; v.querySelectorAll('.mini img').forEach(x => x.classList.toggle('sel', x === im)); });
   if (P.preview3d) { // canvas 3D passa a viver na galeria do cartão
     const el = $('canvas3d');
-    if (!canvasCasa) canvasCasa = { pai: el.parentElement, seguinte: el.nextSibling };
-    $('vPreview').appendChild(el); el.hidden = false;
-    window.dispatchEvent(new Event('resize'));
+    if (el) { // 4.4.2: guarda — nunca rebentar o cartão por falta do canvas
+      if (!canvasCasa) canvasCasa = { pai: el.parentElement, seguinte: el.nextSibling };
+      $('vPreview').appendChild(el); el.hidden = false;
+      window.dispatchEvent(new Event('resize'));
+    }
   }
   $('vQtd').oninput = () => { $('qtd').value = String(Math.max(1, Math.floor(+$('vQtd').value || 1))); atualizarPreco(); };
   $('vAdd').onclick = () => adicionarAoCarrinho().catch(e => toast('Erro: ' + e.message));
