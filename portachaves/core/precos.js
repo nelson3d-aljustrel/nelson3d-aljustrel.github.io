@@ -35,7 +35,7 @@ export async function gravarPrecos(cfg) {
 
 // itens: [{ nome, letras }], cores: n.º de cores diferentes usadas
 // produto = artigo de preço fixo (1.2.6, ex.: litofano): sem extra de cores/letras e fora do desconto «leva N» dos porta-chaves
-export function calcular(cfg, { modeloId, modeloNome, itens, cores, qtd, precoManual, produto = false, textura = null }) {
+export function calcular(cfg, { modeloId, modeloNome, itens, cores, qtd, precoManual, produto = false, precoPorCores = false, textura = null }) {
   const md = cfg.modelos[modeloId] || { nome: modeloNome, manual: true };
   const manualNum = numero(precoManual);
   const usaManual = !isNaN(manualNum) && manualNum >= 0;
@@ -47,7 +47,7 @@ export function calcular(cfg, { modeloId, modeloNome, itens, cores, qtd, precoMa
     let base, detalhe = [];
     if (usaManual) { base = manualNum; detalhe.push('preço manual'); }
     else {
-      if (produto) { base = +md.umaCor; detalhe.push('preço fixo'); linhas.push({ nome: it.nome, letras: 0, unit: base, qtd: q, subtotal: base * q, detalhe: detalhe.join(', ') }); continue; }
+      if (produto) { base = precoPorCores && cores >= 2 ? +md.duasCores : +md.umaCor; detalhe.push(precoPorCores ? (cores >= 2 ? '2 cores' : '1 cor') : 'preço fixo'); linhas.push({ nome: it.nome, letras: 0, unit: base, qtd: q, subtotal: base * q, detalhe: detalhe.join(', ') }); continue; }
       base = cores >= 2 ? +md.duasCores : +md.umaCor; detalhe.push(cores >= 2 ? `${cores} cores` : '1 cor');
       if (extraCor) { base += extraCor; detalhe.push(`+${euro(extraCor)} (${cores} cores)`); }
       if (textura) { const exT = +cfg.extraTextura || 0; if (exT) { base += exT; detalhe.push(`+${euro(exT)} (textura ${textura})`); } else detalhe.push(`textura ${textura}`); }

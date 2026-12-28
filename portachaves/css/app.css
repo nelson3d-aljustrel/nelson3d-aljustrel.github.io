@@ -54,6 +54,12 @@ dialog input,dialog textarea{margin-bottom:4px}dialog .linha button{padding:8px;
 .vitrine .det .comprar button{flex:1;padding:12px;border-radius:10px;border:1px solid var(--n3-ouro-esc);background:var(--n3-ouro);font-weight:800;font-size:15px;cursor:pointer}
 .vitrine .det .tot{font-size:13px;color:#5a6172;margin-top:8px}
 .vitrine .det .med{font-size:12.5px;color:#5a6172;margin-top:10px}
+.vitrine .det .pers{display:grid;gap:10px;margin:14px 0 4px}
+.vitrine .det .pers label{display:grid;gap:4px;font-size:13px;font-weight:600;color:#334}
+.vitrine .det .pers .persCores{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vitrine .det .pers select:disabled{opacity:.45}
+.vitrine .det .credito{font-size:12.5px;color:#5a6172;margin-top:12px}
+.produto-lado .credito{font-size:12.5px;color:#5a6172;margin-top:8px}
 .produto-lado{background:#fffaf0;border:1px solid #f0d9a8;border-radius:10px;padding:8px 10px}.produto-lado img{width:100%;border-radius:8px;display:block;margin-bottom:6px}
 .produto-lado ul{margin:4px 0 0 18px;padding:0;font-size:12.5px}
 @media (max-width:1100px){.vitrine .cartao{grid-template-columns:1fr}}
