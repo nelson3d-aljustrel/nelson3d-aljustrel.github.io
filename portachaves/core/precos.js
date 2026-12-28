@@ -19,7 +19,7 @@ export function completar(cfg, padrao) {
   const c = structuredClone(cfg || {});
   c.modelos = c.modelos || {};
   for (const [k, v] of Object.entries(padrao.modelos)) c.modelos[k] = { ...v, ...(c.modelos[k] || {}) };
-  for (const k of ['extraCores34', 'extraCores58', 'extraTextura', 'versao']) if (c[k] == null) c[k] = padrao[k];
+  for (const k of ['extraCores34', 'extraCores58', 'extraTextura', 'extraPino', 'versao']) if (c[k] == null) c[k] = padrao[k];
   c.letras = { ...padrao.letras, ...(c.letras || {}) }; c.desconto = { ...padrao.desconto, ...(c.desconto || {}) };
   return c;
 }
@@ -62,8 +62,10 @@ export function calcular(cfg, { modeloId, modeloNome, itens, cores, qtd, precoMa
       const L = cfg.letras; const lim = +L.limite || 0;
       if (lim > 0 && it.letras > lim && +L.valor) {
         const ex = L.modo === 'porLetra' ? (it.letras - lim) * +L.valor : +L.valor;
-        base += ex; detalhe.push(`+${euro(ex)} (${it.letras} letras, mais de ${lim})`);
+        base += ex; detalhe.push(it.pinos ? `nome comprido +${euro(ex)}` : `+${euro(ex)} (${it.letras} letras, mais de ${lim})`);
       }
+      // Nome pin: +extraPino por pino atrás (nº automático pela largura, vem no item)
+      if (it.pinos) { const exP = (+cfg.extraPino || 0) * it.pinos; base += exP; detalhe.push(`${it.pinos} pino${it.pinos > 1 ? 's' : ''} +${euro(exP)}`); }
     }
     linhas.push({ nome: it.nome, letras: it.letras, unit: base, qtd: q, subtotal: base * q, detalhe: detalhe.join(', ') });
   }

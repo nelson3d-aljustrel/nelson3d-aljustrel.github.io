@@ -665,6 +665,21 @@ function coresUsadas() {
   for (const p of defs) { const f = fil(st.slots[(st.partSlots[p.id] || 1) - 1]); if (!porFil.has(f.id)) porFil.set(f.id, { f, partes: [] }); porFil.get(f.id).partes.push(p.nome); }
   return { n: porFil.size, lista: [...porFil.values()], defs };
 }
+// Nome pin: nº de pinos de cada nome (pela largura gerada), com cache — o preço
+// de nomes diferentes pode diferir (1/2/3 pinos). Sem fonte carregada, usa o
+// resultado atual se for o mesmo nome; senão estima 1 pino até gerar.
+const cachePinos = new Map();
+function pinosDoNome(nome) {
+  const chave = [nome, st.fonte, st.params.altura, st.params.contorno, st.params.espaco].join('|');
+  if (cachePinos.has(chave)) return cachePinos.get(chave);
+  const font = st.fontCache[st.fonte];
+  if (!font || !W) return st.res?.texto === nome ? (st.res.pinos || 1) : 1;
+  try {
+    const r = runModel({ W, font }, st.modelo, nome, st.params);
+    cachePinos.set(chave, r.pinos || 0);
+    return r.pinos || 0;
+  } catch (e) { return 1; }
+}
 function orcamento() {
   if (!st.precos || !st.modelo) return null;
   const m = st.modelo;
@@ -673,7 +688,7 @@ function orcamento() {
       ? `${P.titulo} — ${versaoNomeDe(m, pers?.versao)}${pers?.nome ? ` com nome «${pers.nome}»` : ' sem nome'}`
       : (pers?.nome ? `${P.titulo} «${pers.nome}»` : P.titulo);
     return calcular(st.precos.cfg, { modeloId: m.id, modeloNome: m.nome, itens: [{ nome: nomeItem, letras: 0 }], cores: pers ? pers.nCores : 1, qtd: $('qtd').value, precoManual: $('precoManual').value, produto: true, precoPorCores: !!P.precoPorCores, precoPorNome: !!P.precoPorNome, comNome: !!pers?.nome, versaoNome: versaoNomeDe(m, pers?.versao).toLowerCase(), nomePersonalizado: pers?.nome || '', textura: pers?.acabamento === 'texturado' ? ({ diagonal: 'Diagonal', diamante: 'Diamante', pontos: 'Pontos', ondas: 'Ondas', hexagonos: 'Hexágonos' }[pers.textura] || pers.textura) : null }); }
-  const itens = m.semTexto ? [{ nome: m.nome, letras: 0 }] : nomes().map(n => ({ nome: n, letras: m.linhasJuntas ? 0 : n.replace(/\s/g, '').length }));
+  const itens = m.semTexto ? [{ nome: m.nome, letras: 0 }] : nomes().map(n => ({ nome: n, letras: m.linhasJuntas ? 0 : n.replace(/\s/g, '').length, pinos: m.id === 'nomepin' ? pinosDoNome(n) : 0 }));
   if (!itens.length) return null;
   return calcular(st.precos.cfg, { modeloId: m.id, modeloNome: m.nome, itens, cores: coresUsadas().n, qtd: $('qtd').value, precoManual: $('precoManual').value, textura: st.params?.acabamento === 'texturado' ? ({ diagonal: 'Diagonal', diamante: 'Diamante', pontos: 'Pontos', ondas: 'Ondas', hexagonos: 'Hexágonos' }[st.params.textura] || st.params.textura) : null });
 }

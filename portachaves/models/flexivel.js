@@ -20,7 +20,7 @@ export default {
   ],
   parametros: [
     { id: 'altura', nome: 'Altura das letras (fixa, igual para qualquer nome)', unidade: 'mm', min: 8, max: 22, passo: 0.1, valor: NOME.altura },
-    { id: 'espessura', nome: 'Espessura das letras', unidade: 'mm', min: 5, max: 12, passo: 0.5, valor: 7 },
+    { id: 'espessura', nome: 'Espessura das letras', unidade: 'mm', min: 5, max: 12, passo: 0.02, valor: 8.2 }, // 7,08 alinhado + 1,12 da capa branca 1,76,
     { id: 'bico', nome: 'Ajustar letras ao bico 0.4 (traços ≥ 1,2 mm, furos ≥ 1 mm)', tipo: 'bool', valor: true },
     { id: 'barraAlt', nome: 'Espessura da barra', unidade: 'mm', min: 4.5, max: 7, passo: 0.1, valor: 5 },
     { id: 'espaco', nome: 'Espaço entre letras', unidade: 'mm', min: 1, max: 4, passo: 0.1, valor: 1.6 },
@@ -28,7 +28,7 @@ export default {
     { id: 'angulo', nome: 'Ângulo máximo por junta', unidade: '°', min: 10, max: 30, passo: 1, valor: 20 },
     { id: 'argola', nome: 'Argola à esquerda', tipo: 'bool', valor: true },
     { id: 'modoCor', nome: 'Cor das letras', tipo: 'escolha', opcoes: [['inteira', 'Letra inteira numa cor'], ['topo', 'Só o topo (letras sobre base escura)']], valor: 'topo' },
-    { id: 'topoAlt', nome: 'Altura da cor de cima (modo topo)', unidade: 'mm', min: 1, max: 6, passo: 0.02, valor: 2 },
+    { id: 'topoAlt', nome: 'Altura da cor de cima (modo topo)', unidade: 'mm', min: 0.64, max: 6, passo: 0.16, valor: 1.76 },
   ],
 
   build(ctx, textoBruto, p) {
@@ -37,7 +37,7 @@ export default {
     if (alterado) avisos.push('Acentos, espaços e símbolos foram removidos.');
     let chars = [...texto].slice(0, 14);
     if (chars.length < 1) throw new Error('Escreve pelo menos 1 letra.');
-    const H = p.altura, T = Math.max(p.espessura, p.barraAlt), Hs = p.barraAlt, clr = p.folga, g = 0.7;
+    const H = p.altura, T = camadaZ(Math.max(p.espessura, p.barraAlt)), Hs = p.barraAlt, clr = p.folga, g = 0.7; // T alinhado às camadas: capa 0,64 cai numa fronteira (7 → 6,92)
     const sc = fontScaleNome(font, chars.join(''), H);
     // dobradiça: pino em barril (duplo cone) e casquilho com abertura em cunha
     const rp = 2.0, bulge = Math.min(0.9, Hs * 0.17), wa = 2.0;
@@ -104,7 +104,7 @@ export default {
       // 1.2.5: «Só o topo» — a parte de cima das letras na Cor 1 e o resto na «Base das letras» (igual ao giratório)
       let letrasBase = null;
       if (letras && p.modoCor === 'topo') {
-        const zt = T - Math.min(p.topoAlt, T - 1);
+        const zt = camadaZ(T - Math.min(p.topoAlt, T - 1));
         const cima = W.Manifold.cube([1e4, 1e4, T + 1]).translate([-5e3, -5e3, zt]);
         letrasBase = letras.subtract(cima); letras = letras.intersect(cima);
         if (letrasBase.isEmpty()) letrasBase = null;

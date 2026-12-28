@@ -53,6 +53,12 @@
       "duasCores": 5,
       "manual": false
     },
+    "nomepin": {
+      "nome": "Nome pin",
+      "umaCor": 4,
+      "duasCores": 5,
+      "manual": false
+    },
     "logo": {
       "nome": "Logótipo",
       "umaCor": 0,
@@ -114,5 +120,6 @@
     "ativo": true,
     "grupo": 3,
     "valor": 2
-  }
+  },
+  "extraPino": 0.9
 }

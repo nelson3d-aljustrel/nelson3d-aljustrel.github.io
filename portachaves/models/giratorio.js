@@ -22,17 +22,17 @@ export default {
   ],
   parametros: [
     { id: 'altura', nome: 'Altura do nome (fixa, igual para qualquer nome)', unidade: 'mm', min: 8, max: 22, passo: 0.1, valor: NOME.altura },
-    { id: 'espessura', nome: 'Espessura', unidade: 'mm', min: 8, max: 14, passo: 0.02, valor: NOME.espessura },
+    { id: 'espessura', nome: 'Espessura', unidade: 'mm', min: 8, max: 14, passo: 0.02, valor: 11.12 }, // 10 + 1,12 da capa branca 1,76,
     { id: 'camadas', nome: 'Alinhar alturas às camadas (1.ª 0,2 mm + 0,16 mm)', tipo: 'bool', valor: true },
     { id: 'bico', nome: 'Ajustar letras ao bico 0.4 (traços ≥ 1,2 mm, furos ≥ 1 mm)', tipo: 'bool', valor: true },
     { id: 'espaco', nome: 'Espaço entre letras', unidade: 'mm', min: 0.5, max: 3, passo: 0.1, valor: 0.8 },
     { id: 'folga', nome: 'Folga do pino', unidade: 'mm', min: 0.45, max: 0.7, passo: 0.05, valor: NOME.folga },
     { id: 'eixoAuto', nome: 'Eixo na altura automática (esconde as dobradiças)', tipo: 'bool', valor: true },
     { id: 'eixoAltura', nome: 'Posição do eixo (altura, se não for automática)', unidade: '%', min: 30, max: 70, passo: 1, valor: 50 },
-    { id: 'chanfro', nome: 'Chanfrar as arestas de cima das letras (0,48 mm a 45°)', tipo: 'bool', valor: true },
+    { id: 'chanfro', nome: 'Chanfrar as arestas de cima das letras (0,48 mm a 45°)', tipo: 'bool', valor: false },
     { id: 'argola', nome: 'Argola em arco à esquerda', tipo: 'bool', valor: true },
     { id: 'modoCor', nome: 'Cor das letras', tipo: 'escolha', opcoes: [['inteira', 'Letra inteira numa cor'], ['topo', 'Só o topo (letras sobre base escura)']], valor: 'topo' },
-    { id: 'topoAlt', nome: 'Altura da cor de cima (modo topo)', unidade: 'mm', min: 1, max: 6, passo: 0.02, valor: NOME.topo },
+    { id: 'topoAlt', nome: 'Altura da cor de cima (modo topo)', unidade: 'mm', min: 0.64, max: 6, passo: 0.16, valor: 1.76 },
     { id: 'desvios', nome: 'Subir/descer letras (mm, separados por vírgula)', tipo: 'texto', valor: '' },
   ],
 
@@ -49,7 +49,7 @@ export default {
     const desv = String(p.desvios || '').split(/[,;\s]+/).filter(Boolean).map(Number);
 
     // --- medidas do pino (escalam com a espessura) ---
-    const zc = T / 2;
+    const zc = (T - Math.max(0, p.topoAlt - 0.64)) / 2; // centro do pino ancorado: capa branca cresce só para cima
     const rcMax = (zc - 1.0) / 1.1;                 // teto do furo ≥ 1 mm
     const rhSw = Math.min(3.0, rcMax - clr);          // v3.0: pino maior quando a peça é mais alta (10 mm)
     const rh = rhSw / teardropSweptRadius(1);       // raio da cabeça
@@ -136,7 +136,7 @@ export default {
       if (c.cs) eixo = eixo.subtract(c.cs.extrude(T + 0.2).translate([0, 0, -0.1]));
       let argola = null;
       if (i === 0 && p.argola) {
-        const zCorA = p.modoCor === 'topo' ? Zc(T - Math.min(p.topoAlt, T - 1)) : Zc(T * 0.695); const zR = Math.min(zCorA, Zc(T - 2.4));
+        const zCorA = p.modoCor === 'topo' ? Zc(T - Math.min(p.topoAlt, T - 1)) : Zc(T * 0.695); const zR = Math.min(zCorA, Zc(T - 3.52)); // argola ancorada a 7,56 com capa 1,76
         let uF = c.x0; if (c.cs) { const k = c.cs.intersect(W.CrossSection.square([1e3, JUNTA.argola.esp]).translate([-500, yc - JUNTA.argola.esp / 2])); if (!k.isEmpty() && k.area() > 0.5) uF = k.bounds().min[0]; }
         const A = argolaArco(W, uF, yc, zR); argola = A.argola; argInfo = A;
         if (letras) letras = letras.subtract(A.rebaixo); if (eixo) eixo = eixo.subtract(A.rebaixo);

@@ -1,5 +1,6 @@
 // Modelo: Nome com base a contornar as letras (estilo «Chaveiro de Nome» do Gestor 3D)
 import { NOME, textPolys, csFromPolys, fontScale, fontScaleNome, fontScaleBloco, camadaZ, ring2D, afinarParaBico } from '../core/geom.js';
+import { letraChanfrada } from '../core/junta.js';
 
 export default {
   id: 'contorno',
@@ -20,12 +21,12 @@ export default {
     { id: 'bico', nome: 'Ajustar letras ao bico 0.4 (traços ≥ 1,2 mm, furos ≥ 1 mm)', tipo: 'bool', valor: true },
     { id: 'contorno', nome: 'Largura do contorno', unidade: 'mm', min: 1, max: 6, passo: 0.1, valor: 2.7 },
     { id: 'base', nome: 'Espessura da base', unidade: 'mm', min: 1.2, max: 5, passo: 0.02, valor: 2.44 },
-    { id: 'relevo', nome: 'Altura do relevo', unidade: 'mm', min: 0.4, max: 4, passo: 0.02, valor: 0.96 },
+    { id: 'relevo', nome: 'Altura do relevo', unidade: 'mm', min: 0.4, max: 4, passo: 0.02, valor: 2.08 }, // 0,96 + 1,12 da capa branca 1,76 (base/vermelho ficam),
     { id: 'espaco', nome: 'Espaço extra entre letras', unidade: 'mm', min: -3, max: 5, passo: 0.1, valor: 0 },
     { id: 'furos', nome: 'Letras furadas (buracos do A, B, O… abertos de um lado ao outro)', tipo: 'bool', valor: true },
     { id: 'argola', nome: 'Argola', tipo: 'escolha', opcoes: [['esq', 'À esquerda'], ['dir', 'À direita'], ['nao', 'Sem argola']], valor: 'esq' },
-    { id: 'modoCor', nome: 'Cor das letras', tipo: 'escolha', opcoes: [['inteira', 'Letra inteira numa cor'], ['topo', 'Só o topo (letras sobre base escura)']], valor: 'inteira' },
-    { id: 'topoAlt', nome: 'Altura da cor de cima (modo topo)', unidade: 'mm', min: 1, max: 6, passo: 0.2, valor: 3 },
+    { id: 'modoCor', nome: 'Cor das letras', tipo: 'escolha', opcoes: [['inteira', 'Letra inteira numa cor'], ['topo', 'Só o topo (letras sobre base escura)']], valor: 'topo' },
+    { id: 'topoAlt', nome: 'Altura da cor de cima (modo topo)', unidade: 'mm', min: 0.64, max: 6, passo: 0.16, valor: 1.76 },
   ],
 
   build(ctx, texto, p) {
@@ -92,21 +93,24 @@ export default {
     }
     let baseM = base.extrude(p.base);
     const txtF = ctx._furo ? txt.subtract(ctx._furo) : txt;
-    let letras = txtF.extrude(p.relevo).translate([0, 0, p.base]), letrasBase = null;
+    const BOLEADO = 0.32; // decisão Nelson 2026-12-28: aresta superior boleada um bocadinho, não completamente reta
+    let letras = letraChanfrada(W, txtF, p.relevo, BOLEADO).translate([0, 0, p.base]), letrasBase = null;
     // 1.2.5: «Só o topo» (igual ao giratório): as letras contam desde a mesa até ao topo; os últimos «Altura da cor de cima» mm
     // ficam na Cor 1 (entram pela base adentro) e o resto da coluna das letras fica na «Base das letras».
     if (p.modoCor === 'topo') {
       const T = p.base + p.relevo, zt = T - Math.min(p.topoAlt, T - 1);
-      const col = txtF.intersect(base).extrude(T);
+      const csCol = txtF.intersect(base);
+      const col = csCol.extrude(T);
       const cima = W.Manifold.cube([1e4, 1e4, T + 1]).translate([-5e3, -5e3, zt]);
       baseM = baseM.subtract(col);
-      letrasBase = col.subtract(cima); letras = col.intersect(cima);
+      letrasBase = col.subtract(cima);
+      letras = letraChanfrada(W, csCol, T - zt, BOLEADO).translate([0, 0, zt]); // capa 1,76 com boleado 0,32 no topo
       if (letrasBase.isEmpty()) letrasBase = null;
     }
     return {
       pieces: [{ nome: texto, partes: { base: baseM, letras, letrasBase }, junta: null }],
       info: { 'Altura das letras': (txt.bounds().max[1] - txt.bounds().min[1]).toFixed(2) + ' mm', 'Base': `${p.base.toFixed(1)} mm`, 'Relevo': `${p.relevo.toFixed(1)} mm`, 'Contorno': `${p.contorno.toFixed(1)} mm` },
-      avisos, texto,
+      avisos, texto, zCor: p.modoCor === 'topo' ? p.base + p.relevo - Math.min(p.topoAlt, p.base + p.relevo - 1) : undefined,
     };
   },
 };

@@ -22,16 +22,16 @@ export default {
   ],
   parametros: [
     { id: 'altura', nome: 'Altura de cada letra (fixa, igual para qualquer nome)', unidade: 'mm', min: 8, max: 24, passo: 0.1, valor: NOME.altura },
-    { id: 'espessura', nome: 'Espessura', unidade: 'mm', min: 4, max: 12, passo: 0.02, valor: NOME.espessura },
+    { id: 'espessura', nome: 'Espessura', unidade: 'mm', min: 4, max: 12, passo: 0.02, valor: 11.12 }, // 10 + 1,12 da capa branca 1,76,
     { id: 'camadas', nome: 'Alinhar alturas às camadas (1.ª 0,2 mm + 0,16 mm)', tipo: 'bool', valor: true },
     { id: 'bico', nome: 'Ajustar letras ao bico 0.4 (traços ≥ 1,2 mm, furos ≥ 1 mm)', tipo: 'bool', valor: true },
     { id: 'folga', nome: 'Folga das dobradiças', unidade: 'mm', min: 0.5, max: 0.8, passo: 0.05, valor: 0.6 },
     { id: 'angulo', nome: 'Ângulo máximo por junta', unidade: '°', min: 10, max: 30, passo: 1, valor: 20 },
     { id: 'espaco', nome: 'Espaço extra entre letras', unidade: 'mm', min: 0, max: 4, passo: 0.1, valor: 0 },
-    { id: 'chanfro', nome: 'Chanfrar as arestas de cima das letras (0,48 mm a 45°)', tipo: 'bool', valor: true },
+    { id: 'chanfro', nome: 'Chanfrar as arestas de cima das letras (0,48 mm a 45°)', tipo: 'bool', valor: false },
     { id: 'argola', nome: 'Argola em arco em cima', tipo: 'bool', valor: true },
     { id: 'modoCor', nome: 'Cor das letras', tipo: 'escolha', opcoes: [['inteira', 'Letra inteira numa cor'], ['topo', 'Só o topo (letras sobre base escura)']], valor: 'topo' },
-    { id: 'topoAlt', nome: 'Altura da cor de cima (modo topo)', unidade: 'mm', min: 1, max: 6, passo: 0.02, valor: NOME.topo },
+    { id: 'topoAlt', nome: 'Altura da cor de cima (modo topo)', unidade: 'mm', min: 0.64, max: 6, passo: 0.16, valor: 1.76 },
   ],
 
   build(ctx, textoBruto, p) {
@@ -230,7 +230,7 @@ export default {
       let argola = null;
       if (i === 0 && p.argola) {
         const zCorA = p.modoCor === 'topo' ? zCor : Zc(T * 0.695);
-        const zR = Math.min(zCorA, Zc(T - 2.4));
+        const zR = Math.min(zCorA, Zc(T - 3.52)); // argola ancorada a 7,56 com capa 1,76
         const col = (cs, x, w = 3) => { const k = cs.intersect(W.CrossSection.square([w, 1e3]).translate([x - w / 2, -500])); if (k.isEmpty()) return null; const bb = k.bounds(); return { top: bb.max[1], bot: bb.min[1] }; };
         let best = null; const lim = L[0].w / 2 - 1;
         for (let x = -lim; x <= lim + 1e-6; x += 0.5) {

@@ -11,5 +11,5 @@ export default {
     { id: 'argola', nome: 'Argola em arco', slot: 2 },
   ],
   parametros: paramsRedondo([{ id: 'espaco', nome: 'Espaço entre letras', unidade: 'mm', min: 0.8, max: 4, passo: 0.1, valor: 1.6 }]),
-  build(ctx, texto, p) { return construirRedondo(ctx, texto, p, { layout: 'linha', maxChars: 12, gapPadrao: 1.6 }); },
+  build(ctx, texto, p) { return construirRedondo(ctx, texto, { ...p, eloTopExtra: 1.12 }, { layout: 'linha', maxChars: 12, gapPadrao: 1.6 }); },
 };
