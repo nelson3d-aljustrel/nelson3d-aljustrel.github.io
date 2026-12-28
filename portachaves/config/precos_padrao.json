@@ -35,7 +35,7 @@
     "spinner": {
       "nome": "Spinner com o teu nome",
       "umaCor": 5.9,
-      "duasCores": 6.9,
+      "duasCores": 12.9,
       "manual": false
     },
     "contorno": {
