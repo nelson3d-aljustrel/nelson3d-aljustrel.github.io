@@ -1,5 +1,5 @@
 {
- "versao": "4.3.9",
+ "versao": "4.3.10",
  "data": "2026-12-28",
- "notas": "4.3.9: Spinner com o teu nome com gerador próprio — render 3D e 3MF da mesma geometria, letras Luckiest Guy nas proporções aprovadas, 1 cor 5,90 € / 2 cores 6,90 €. Desenho original: Litolunar (MakerWorld), licença CC BY-SA."
+ "notas": "4.3.10: Spinner — cores escolhidas aplicam no render 3D (Cor 1 corpo disco+letras, Cor 2 centro/cubo), rótulos Cor 1 · corpo / Cor 2 · centro, nome normalizado em maiúsculas no resumo e carrinho."
 }

@@ -162,7 +162,7 @@ async function imagemDataURL(src) {
 function lerPersonalizacao(m) {
   if (!m?.produto?.personalizavel || !$('vNome')) return null;
   const nCores = Math.min(2, Math.max(1, +($('vNCores')?.value || 1)));
-  return { nome: $('vNome').value.trim(), nCores, cor1: $('vCor1')?.value || st.slots[0], cor2: $('vCor2')?.value || st.slots[1] };
+  return { nome: $('vNome').value.trim().toUpperCase(), nCores, cor1: $('vCor1')?.value || st.slots[0], cor2: $('vCor2')?.value || st.slots[1] };
 }
 
 // 4.3.8: o canvas 3D muda-se para dentro do cartão do spinner (galeria) e volta
@@ -181,11 +181,11 @@ async function atualizarPreview(m) {
     const font = await carregarFonte(m.produto.fontePreview || 'Lilita One');
     const res = m.preview({ W, font }, pers?.nome || '');
     st.res = res;
-    // cores do cartão: Cor 1 = disco, Cor 2 = letras (1 cor = tudo na Cor 1);
+    // cores do cartão: Cor 1 = corpo (disco+letras), Cor 2 = cubo central (1 cor = tudo na Cor 1);
     // slots temporários só para mostrar(), sem mexer nas cores guardadas
     const slotsAntes = st.slots;
     st.slots = [pers.cor1, pers.cor2, ...slotsAntes.slice(2)];
-    st.partSlots = { disco: 1, letras: pers.nCores >= 2 ? 2 : 1, tampa: 1 };
+    st.partSlots = { corpo: 1, cubo: pers.nCores >= 2 ? 2 : 1 }; // 4.3.10: ids reais das partes (antes disco/letras/tampa → tudo na Cor 1, render cinzento)
     mostrar(res);
     st.slots = slotsAntes;
     $('medidas').textContent = `${res.size[0].toFixed(0)} × ${res.size[1].toFixed(0)} mm · pré-visualização`;
@@ -207,8 +207,8 @@ async function mostrarProduto(m, salvo = {}) {
   const persHtml = P.personalizavel ? `<div class="pers">
       <label>Nome ou palavra <input id="vNome" type="text" maxlength="20" placeholder="Ex.: MARTINA" autocomplete="off" value="${esc(nomeIni)}"></label>
       <label>N.º de cores <select id="vNCores"><option value="1" ${nCoresIni === 1 ? 'selected' : ''}>1 cor — ${euro(+precosM.umaCor || 0)}</option><option value="2" ${nCoresIni === 2 ? 'selected' : ''}>2 cores — ${euro(+precosM.duasCores || 0)}</option></select></label>
-      <div class="persCores"><label>${P.preview3d ? 'Cor 1 · disco' : 'Cor 1'} <select id="vCor1">${opcoesCor(cor1Ini)}</select></label>
-      <label>${P.preview3d ? 'Cor 2 · letras' : 'Cor 2'} <select id="vCor2" ${nCoresIni === 1 ? 'disabled' : ''}>${opcoesCor(cor2Ini)}</select></label></div>
+      <div class="persCores"><label>${P.preview3d ? 'Cor 1 · corpo' : 'Cor 1'} <select id="vCor1">${opcoesCor(cor1Ini)}</select></label>
+      <label>${P.preview3d ? 'Cor 2 · centro' : 'Cor 2'} <select id="vCor2" ${nCoresIni === 1 ? 'disabled' : ''}>${opcoesCor(cor2Ini)}</select></label></div>
       ${P.preview3d ? '<div id="vAvisos" class="avisos" hidden></div>' : ''}
     </div>` : '';
   const galeria = P.preview3d
@@ -233,7 +233,7 @@ async function mostrarProduto(m, salvo = {}) {
   $('vQtd').oninput = () => { $('qtd').value = String(Math.max(1, Math.floor(+$('vQtd').value || 1))); atualizarPreco(); };
   $('vAdd').onclick = () => adicionarAoCarrinho().catch(e => toast('Erro: ' + e.message));
   if (P.personalizavel) {
-    $('vNome').oninput = () => { atualizarPreco(); if (P.preview3d) agendarPreview(m); };
+    $('vNome').oninput = () => { const v=$('vNome'); const u=v.value.toUpperCase(); if (v.value!==u) { const c=v.selectionStart; v.value=u; try{v.setSelectionRange(c,c);}catch(e){} } atualizarPreco(); if (P.preview3d) agendarPreview(m); };
     $('vNCores').onchange = () => { $('vCor2').disabled = +$('vNCores').value < 2; atualizarPreco(); if (P.preview3d) agendarPreview(m); };
     $('vCor1').onchange = () => { atualizarPreco(); if (P.preview3d) agendarPreview(m); };
     $('vCor2').onchange = () => { atualizarPreco(); if (P.preview3d) agendarPreview(m); };
@@ -1068,7 +1068,7 @@ async function adicionarProduto(m) {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), produto: true,
     modeloId: m.id, modeloNome: m.nome, titulo: pers?.nome ? `${P.titulo} «${pers.nome}»` : P.titulo, inclui: P.inclui.slice(), incluiCurto: (P.incluiCurto || P.inclui).slice(), nomes: pers?.nome ? [pers.nome] : [], texto: pers?.nome || '', fonte: null,
     fonteProduto: P.fontePreview || null, emoji: P.emoji || '🖼️', resumoCurto: P.resumoCurto || (m.id === 'litofano' ? 'com base Nelson 3D e vela LED' : ''), credito: P.credito || '',
-    params: {}, nCores: pers ? pers.nCores : 0, slots: pers ? [pers.cor1, pers.cor2].slice(0, pers.nCores) : [], partSlots: pers ? { disco: 1, letras: pers.nCores >= 2 ? 2 : 1, tampa: 1 } : {}, cores,
+    params: {}, nCores: pers ? pers.nCores : 0, slots: pers ? [pers.cor1, pers.cor2].slice(0, pers.nCores) : [], partSlots: pers ? { corpo: 1, cubo: pers.nCores >= 2 ? 2 : 1 } : {}, cores,
     qtd: o.qtd, linhas: o.linhas.map(l => ({ nome: l.nome, unit: l.unit, detalhe: l.detalhe })),
     medidas: (P.medidas || []).slice(), thumb, imagem: null, criado: new Date().toISOString(),
   };
