@@ -169,9 +169,10 @@ function lerPersonalizacao(m) {
   const P = m?.produto;
   if (!P?.personalizavel || !$('vNome')) return null;
   const bruto = $('vNome').value.trim();
+  const bruto2 = $('vNome2')?.value.trim() || '';
   const fixas = P.coresFixas || null;
-  const nCores = fixas ? fixas.length : Math.min(2, Math.max(1, +($('vNCores')?.value || 1)));
-  return { nome: P.nomeMaiusculas === false ? bruto : bruto.toUpperCase(), nCores,
+  const nCores = fixas ? fixas.length : (P.soDuasCores ? 2 : Math.min(2, Math.max(1, +($('vNCores')?.value || 1))));
+  return { nome: P.nomeMaiusculas === false ? bruto : bruto.toUpperCase(), nome2: P.nomeMaiusculas === false ? bruto2 : bruto2.toUpperCase(), nCores,
     cor1: fixas ? fixas[0].id : ($('vCor1')?.value || st.slots[0]),
     cor2: fixas ? (fixas[1]?.id || fixas[0].id) : ($('vCor2')?.value || st.slots[1]),
     versao: $('vVersao')?.value || P.versoes?.[0]?.[0] || '',
@@ -192,7 +193,7 @@ async function atualizarPreview(m) {
   try {
     const pers = lerPersonalizacao(m);
     const font = await carregarFonte(m.produto.fontePreview || 'Lilita One');
-    const res = m.preview({ W, font }, pers?.nome || '', { acabamento: pers?.acabamento, textura: pers?.textura, versao: pers?.versao, nome: pers?.nome });
+    const res = m.preview({ W, font }, pers?.nome || '', { acabamento: pers?.acabamento, textura: pers?.textura, versao: pers?.versao, nome: pers?.nome, nome2: pers?.nome2 });
     st.res = res;
     // cores do cartão: Cor 1 = corpo (disco+letras), Cor 2 = cubo central (1 cor = tudo na Cor 1);
     // slots temporários só para mostrar(), sem mexer nas cores guardadas
@@ -222,11 +223,13 @@ async function mostrarProduto(m, salvo = {}) {
   const paramsIni = doPedido ? ((salvo.paramsPorModelo || {})[m.id] || {}) : {};
   const versaoIni = paramsIni.versao || P.versoes?.[0]?.[0] || '';
   const persHtml = P.personalizavel ? `<div class="pers">
+      ${P.notaDestacada ? `<div class="notaDestacada">${esc(P.notaDestacada)}</div>` : ''}
       ${P.versoes ? `<label>Versão <select id="vVersao">${P.versoes.map(([v, t]) => `<option value="${v}" ${v === versaoIni ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : ''}
       <label>${esc(P.nomeRotulo || 'Nome ou palavra')} <input id="vNome" type="text" maxlength="${P.nomeMax || 20}" placeholder="${esc(P.nomePlaceholder || 'Ex.: MARTINA')}" autocomplete="off" value="${esc(nomeIni)}"></label>
-      ${P.coresFixas ? `<div class="desc">Cores: ${P.coresFixas.map(c => esc(c.nome)).join(' e ')} (como o marco verdadeiro)</div>` : `<label>N.º de cores <select id="vNCores"><option value="1" ${nCoresIni === 1 ? 'selected' : ''}>1 cor — ${euro(+precosM.umaCor || 0)}</option><option value="2" ${nCoresIni === 2 ? 'selected' : ''}>2 cores — ${euro(+precosM.duasCores || 0)}</option></select></label>
-      <div class="persCores"><label>${P.preview3d ? 'Cor 1 · corpo' : 'Cor 1'} <select id="vCor1">${opcoesCor(cor1Ini)}</select></label>
-      <label>${P.preview3d ? 'Cor 2 · centro' : 'Cor 2'} <select id="vCor2" ${nCoresIni === 1 ? 'disabled' : ''}>${opcoesCor(cor2Ini)}</select></label></div>`}
+      ${P.duasPalavras ? `<label>${esc(P.nome2Rotulo || 'Segunda palavra')} <input id="vNome2" type="text" maxlength="${P.nomeMax || 20}" placeholder="${esc(P.nome2Placeholder || '')}" autocomplete="off" value=""></label>` : ''}
+      ${P.coresFixas ? `<div class="desc">Cores: ${P.coresFixas.map(c => esc(c.nome)).join(' e ')} (como o marco verdadeiro)</div>` : `${P.soDuasCores ? '' : `<label>N.º de cores <select id="vNCores"><option value="1" ${nCoresIni === 1 ? 'selected' : ''}>1 cor — ${euro(+precosM.umaCor || 0)}</option><option value="2" ${nCoresIni === 2 ? 'selected' : ''}>2 cores — ${euro(+precosM.duasCores || 0)}</option></select></label>`}
+      <div class="persCores"><label>${esc(P.coresRotulos?.[0] || (P.preview3d ? 'Cor 1 · corpo' : 'Cor 1'))} <select id="vCor1">${opcoesCor(cor1Ini)}</select></label>
+      <label>${esc(P.coresRotulos?.[1] || (P.preview3d ? 'Cor 2 · centro' : 'Cor 2'))} <select id="vCor2" ${!P.soDuasCores && nCoresIni === 1 ? 'disabled' : ''}>${opcoesCor(cor2Ini)}</select></label></div>`}
       ${P.textura ? `<div class="persCores"><label>Acabamento <select id="vAcabamento"><option value="liso">Liso</option><option value="texturado">Texturado (+0,50 €)</option></select></label>
       <label>Textura <select id="vTextura" disabled>${[['diagonal','Diagonal'],['diamante','Diamante'],['pontos','Pontos'],['ondas','Ondas'],['hexagonos','Hexágonos']].map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label></div>` : ''}
       ${P.preview3d ? '<div id="vAvisos" class="avisos" hidden></div>' : ''}
@@ -259,6 +262,7 @@ async function mostrarProduto(m, salvo = {}) {
     if (paramsIni.acabamento && $('vAcabamento')) { $('vAcabamento').value = paramsIni.acabamento; if ($('vTextura')) $('vTextura').disabled = paramsIni.acabamento !== 'texturado'; }
     if (paramsIni.textura && $('vTextura')) $('vTextura').value = paramsIni.textura;
     $('vNome').oninput = () => { const v=$('vNome'); if (P.nomeMaiusculas !== false) { const u=v.value.toUpperCase(); if (v.value!==u) { const c=v.selectionStart; v.value=u; try{v.setSelectionRange(c,c);}catch(e){} } } atualizarPreco(); if (P.preview3d) agendarPreview(m); };
+    if ($('vNome2')) $('vNome2').oninput = () => { const v=$('vNome2'); const u=v.value.toUpperCase(); if (v.value!==u) { const c=v.selectionStart; v.value=u; try{v.setSelectionRange(c,c);}catch(e){} } atualizarPreco(); if (P.preview3d) agendarPreview(m); };
     if ($('vVersao')) $('vVersao').onchange = () => { atualizarPreco(); if (P.preview3d) agendarPreview(m); };
     if ($('vNCores')) $('vNCores').onchange = () => { $('vCor2').disabled = +$('vNCores').value < 2; atualizarPreco(); if (P.preview3d) agendarPreview(m); };
     if ($('vCor1')) $('vCor1').onchange = () => { atualizarPreco(); if (P.preview3d) agendarPreview(m); };
@@ -693,7 +697,7 @@ function orcamento() {
   if (m.produto) { const pers = lerPersonalizacao(m); const P = m.produto;
     const nomeItem = P.versoes
       ? `${P.titulo} — ${versaoNomeDe(m, pers?.versao)}${pers?.nome ? ` com nome «${pers.nome}»` : ' sem nome'}`
-      : (pers?.nome ? `${P.titulo} «${pers.nome}»` : P.titulo);
+      : (P.duasPalavras && pers?.nome ? `${P.titulo} «${pers.nome} / ${pers.nome2 || ''}»` : (pers?.nome ? `${P.titulo} «${pers.nome}»` : P.titulo));
     return calcular(st.precos.cfg, { modeloId: m.id, modeloNome: m.nome, itens: [{ nome: nomeItem, letras: 0 }], cores: pers ? pers.nCores : 1, qtd: $('qtd').value, precoManual: $('precoManual').value, produto: true, precoPorCores: !!P.precoPorCores, precoPorNome: !!P.precoPorNome, comNome: !!pers?.nome, versaoNome: versaoNomeDe(m, pers?.versao).toLowerCase(), nomePersonalizado: pers?.nome || '', textura: pers?.acabamento === 'texturado' ? ({ diagonal: 'Diagonal', diamante: 'Diamante', pontos: 'Pontos', ondas: 'Ondas', hexagonos: 'Hexágonos' }[pers.textura] || pers.textura) : null }); }
   const itens = m.semTexto ? [{ nome: m.nome, letras: 0 }] : nomes().map(n => ({ nome: n, letras: m.linhasJuntas ? 0 : n.replace(/\s/g, '').length, pinos: m.id === 'nomepin' ? pinosDoNome(n) : 0 }));
   if (!itens.length) return null;
@@ -1120,6 +1124,7 @@ async function adicionarAoCarrinho() {
 async function adicionarProduto(m) {
   const P = m.produto; const pers = lerPersonalizacao(m);
   if (P.personalizavel && !P.nomeOpcional && !pers?.nome) { toast('Escreve o nome ou palavra do spinner antes de adicionar.'); $('vNome')?.focus(); return null; }
+  if (P.validar) { const erro = P.validar(pers); if (erro) { toast(erro); ($('vNome2') && pers?.nome ? $('vNome2') : $('vNome'))?.focus(); return null; } }
   const o = orcamento();
   if (!o || o.aCombinar) { toast('Este artigo não tem preço na tabela: escreve o «Preço manual por unidade» e volta a adicionar.'); return null; }
   let thumb = '';
@@ -1127,11 +1132,11 @@ async function adicionarProduto(m) {
   if (!thumb) { try { thumb = await imagemDataURL(P.miniatura); } catch (e) { console.warn('miniatura', e); } }
   const cores = P.coresFixas
     ? P.coresFixas.map(c => { const f = fil(c.id); return { nome: nomeCurto(f.nome), cor: f.cor, partes: c.partes || [] }; })
-    : (pers ? [fil(pers.cor1), ...(pers.nCores >= 2 ? [fil(pers.cor2)] : [])].map(f => ({ nome: nomeCurto(f.nome), cor: f.cor, partes: ['spinner'] })) : []);
+    : (pers ? [fil(pers.cor1), ...(pers.nCores >= 2 ? [fil(pers.cor2)] : [])].map(f => ({ nome: nomeCurto(f.nome), cor: f.cor, partes: P.coresRotulos ? P.coresRotulos.map(r => r.split('·')[1]?.trim() || r) : ['spinner'] })) : []);
   const versaoNome = versaoNomeDe(m, pers?.versao);
   const tituloPers = P.versoes
     ? `${P.titulo} — ${versaoNome}${pers?.nome ? ` com nome «${pers.nome}»` : ' sem nome'}`
-    : (pers?.nome ? `${P.titulo} «${pers.nome}»` : P.titulo);
+    : (P.duasPalavras && pers?.nome ? `${P.titulo} «${pers.nome} / ${pers.nome2}»` : (pers?.nome ? `${P.titulo} «${pers.nome}»` : P.titulo));
   const incluiCurtoPers = P.versoes
     ? [versaoNome, pers?.nome ? `Nome «${pers.nome}» na base` : 'Sem nome', ...(P.incluiCurto || [])]
     : (P.incluiCurto || P.inclui).slice();
@@ -1140,7 +1145,7 @@ async function adicionarProduto(m) {
     modeloId: m.id, modeloNome: m.nome, titulo: tituloPers, inclui: P.inclui.slice(), incluiCurto: incluiCurtoPers, nomes: pers?.nome ? [pers.nome] : [], texto: pers?.nome || '', fonte: null,
     versao: pers?.versao || '', versaoNome, nomePersonalizado: pers?.nome || '',
     fonteProduto: P.fontePreview || null, emoji: P.emoji || '🖼️', resumoCurto: P.resumoCurto || (m.id === 'litofano' ? 'com base Nelson 3D e vela LED' : ''), credito: P.credito || '',
-    params: pers ? { acabamento: pers.acabamento, textura: pers.textura, versao: pers.versao, nome: pers.nome } : {}, acabamento: pers ? acabamentoTexto(pers) : '', nCores: pers ? pers.nCores : 0, slots: pers ? [pers.cor1, pers.cor2].slice(0, pers.nCores) : [], partSlots: P.coresFixas ? Object.fromEntries(m.partes.map(d => [d.id, d.slot])) : (pers ? { corpo: 1, cubo: pers.nCores >= 2 ? 2 : 1 } : {}), cores,
+    params: pers ? { acabamento: pers.acabamento, textura: pers.textura, versao: pers.versao, nome: pers.nome, nome2: pers.nome2 || '' } : {}, acabamento: pers ? acabamentoTexto(pers) : '', nCores: pers ? pers.nCores : 0, slots: pers ? [pers.cor1, pers.cor2].slice(0, pers.nCores) : [], partSlots: (P.coresFixas || P.previewPartSlots) ? Object.fromEntries(m.partes.map(d => [d.id, d.slot])) : (pers ? { corpo: 1, cubo: pers.nCores >= 2 ? 2 : 1 } : {}), cores,
     qtd: o.qtd, linhas: o.linhas.map(l => ({ nome: l.nome, unit: l.unit, detalhe: l.detalhe })),
     medidas: (P.medidasPorVersao?.[pers?.versao] || P.medidas || []).slice(), thumb, imagem: null, criado: new Date().toISOString(),
   };

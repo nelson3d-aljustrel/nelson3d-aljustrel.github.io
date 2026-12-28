@@ -1,5 +1,5 @@
 {
-  "versao": "4.4.2",
+  "versao": "4.4.3",
   "data": "2026-12-28",
-  "notas": "4.4.2: correção — trocar entre artigos com pré-visualização 3D (spinner ↔ Marco N2) já não parte o cartão: o canvas 3D volta ao sítio antes de a vitrine ser refeita, por isso painel, preço (Marco 4,00 € sem nome / 5,00 € com nome) e pré-visualização atualizam sempre. Inclui tudo da 4.4.1 (modelos de nomes corrigidos, Nome pin, Marco N2 e spinner)."
+  "notas": "4.4.3: novo personalizável Dupla Leitura (duas palavras com o mesmo número de letras, 3 a 8, maiúsculas sem acentos; base e letras em 2 cores com 1 mudança; ≈120 mm; 9,90 €), com nota destacada da regra e pré-visualização 3D. Inclui tudo da 4.4.2."
 }

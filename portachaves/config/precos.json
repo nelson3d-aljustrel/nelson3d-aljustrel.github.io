@@ -31,6 +31,12 @@
       "umaCor": 0,
       "duasCores": 0,
       "manual": true
+    },
+    "dupla_leitura": {
+      "nome": "Dupla Leitura",
+      "umaCor": 9.9,
+      "duasCores": 9.9,
+      "manual": false
     }
   },
   "extraCores34": 1,

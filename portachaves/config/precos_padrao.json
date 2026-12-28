@@ -106,6 +106,12 @@
       "umaCor": 4,
       "duasCores": 5,
       "manual": false
+    },
+    "dupla_leitura": {
+      "nome": "Dupla Leitura",
+      "umaCor": 9.9,
+      "duasCores": 9.9,
+      "manual": false
     }
   },
   "extraCores34": 1,
