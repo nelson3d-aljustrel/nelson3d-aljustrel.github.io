@@ -185,7 +185,7 @@ async function atualizarPreview(m) {
     // slots temporários só para mostrar(), sem mexer nas cores guardadas
     const slotsAntes = st.slots;
     st.slots = [pers.cor1, pers.cor2, ...slotsAntes.slice(2)];
-    st.partSlots = { disco: 1, letras: pers.nCores >= 2 ? 2 : 1 };
+    st.partSlots = { disco: 1, letras: pers.nCores >= 2 ? 2 : 1, tampa: 1 };
     mostrar(res);
     st.slots = slotsAntes;
     $('medidas').textContent = `${res.size[0].toFixed(0)} × ${res.size[1].toFixed(0)} mm · pré-visualização`;
@@ -480,7 +480,7 @@ function geo(m) {
 // 1.2.8: cilindro de limpeza do bico (Ø11, uma parte por faixa de cor, 15 mm à esquerda do nome) — ver core/geom.js
 const limpezaOn = () => !CLIENTE && !!$('limpeza')?.checked;
 function limpezaDe(r, m, partSlots, nomesC) {
-  if (!limpezaOn() || !r) return null;
+  if (!limpezaOn() || !r || m.produto) return null; // spinner: purga nas letras/raios, sem cilindro
   const ps = partesParaExportar({ partes: r.partesDef || m.partes }, r, partSlots, nomesC);
   return cilindroLimpeza(W, ps, nomesC);
 }
@@ -1067,8 +1067,8 @@ async function adicionarProduto(m) {
   const item = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), produto: true,
     modeloId: m.id, modeloNome: m.nome, titulo: pers?.nome ? `${P.titulo} «${pers.nome}»` : P.titulo, inclui: P.inclui.slice(), incluiCurto: (P.incluiCurto || P.inclui).slice(), nomes: pers?.nome ? [pers.nome] : [], texto: pers?.nome || '', fonte: null,
-    emoji: P.emoji || '🖼️', resumoCurto: P.resumoCurto || (m.id === 'litofano' ? 'com base Nelson 3D e vela LED' : ''), credito: P.credito || '',
-    params: {}, nCores: pers ? pers.nCores : 0, slots: pers ? [pers.cor1, pers.cor2].slice(0, pers.nCores) : [], partSlots: {}, cores,
+    fonteProduto: P.fontePreview || null, emoji: P.emoji || '🖼️', resumoCurto: P.resumoCurto || (m.id === 'litofano' ? 'com base Nelson 3D e vela LED' : ''), credito: P.credito || '',
+    params: {}, nCores: pers ? pers.nCores : 0, slots: pers ? [pers.cor1, pers.cor2].slice(0, pers.nCores) : [], partSlots: pers ? { disco: 1, letras: pers.nCores >= 2 ? 2 : 1, tampa: 1 } : {}, cores,
     qtd: o.qtd, linhas: o.linhas.map(l => ({ nome: l.nome, unit: l.unit, detalhe: l.detalhe })),
     medidas: (P.medidas || []).slice(), thumb, imagem: null, criado: new Date().toISOString(),
   };
@@ -1179,9 +1179,9 @@ function pdfCarrinho({ cliente = '', notas = '' } = {}) {
 
 async function construirItem(it) {
   const m = st.modelos.find(x => x.id === it.modeloId); if (!m) throw new Error('Modelo em falta: ' + it.modeloNome);
-  const font = m.semFonte ? null : await carregarFonte(it.fonte);
+  const font = m.semFonte ? (m.produto?.gera3mf ? await carregarFonte(it.fonteProduto || m.produto.fontePreview || 'Lilita One') : null) : await carregarFonte(it.fonte);
   if (m.entrada === 'imagem' && !it.imagem) throw new Error('Falta a imagem do logótipo');
-  const lista = m.semTexto ? [''] : it.nomes;
+  const lista = m.produto?.gera3mf ? (it.nomes?.length ? it.nomes : ['']) : m.semTexto ? [''] : it.nomes;
   const rs = lista.map(t => runModel({ W, font, imagem: it.imagem }, m, t, it.params));
   const nomesC = Object.fromEntries(it.slots.map((id, i) => [i + 1, fil(id).nome]));
   return { m, rs, nomesC };
@@ -1201,7 +1201,7 @@ async function ficheirosEncomenda({ cliente, telefone = '', notas = '', stl = fa
         '   Imprimir: ' + unidadesItem(it) + ' un.  [ ] impresso   [ ] entregue', '');
       continue;
     }
-    if (ehProduto(it)) { // 1.2.6: artigo de preço fixo — junta os ficheiros do artigo (STL da base) e as instruções
+    if (ehProduto(it) && !st.modelos.find(x => x.id === it.modeloId)?.produto?.gera3mf) { // 1.2.6: artigo de preço fixo — junta os ficheiros do artigo (STL da base) e as instruções
       const m = st.modelos.find(x => x.id === it.modeloId); const P = m?.produto; const nn = String(i + 1).padStart(2, '0');
       const nomesF = [];
       for (const f of (P?.ficheiros || [])) { const r = await fetch(f.origem); if (!r.ok) throw new Error('Falta o ficheiro ' + f.origem); const nome = `${nn}_${f.nome}`; fich.push({ nome, dados: new Uint8Array(await r.arrayBuffer()) }); nomesF.push(nome); }

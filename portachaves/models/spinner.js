@@ -2,8 +2,7 @@
 // com o nome/palavra do cliente. Artigo personalizável: o cartão mostra o render 3D
 // (disco + letras à volta, nas cores escolhidas, rodável), recolhe nome + 1/2 cores,
 // conta o preço da tabela «Preços» (1 cor / 2 cores) e a encomenda segue pelo carrinho
-// normal (site e app local). A impressão faz-se a partir do modelo original do
-// Litolunar — a pré-visualização é só ilustrativa e a app NÃO distribui o modelo.
+// normal (site e app local). 4.3.9: gerador próprio — render e 3MF da mesma malha (ver geometriaSpinner).
 // A foto vai em data-URI (base64) dentro deste ficheiro porque a publicação no GitHub
 // pela API só aceita texto UTF-8 (o mesmo motivo das fontes/.wasm em .b64.txt);
 // a foto original fica em app/assets/produtos/spinner-nome.jpg.
@@ -517,19 +516,106 @@ const IMG =
   '1O6ySzOcdByrSV2CjjbIaP/AH9KM2WyKpjBi5df+1MNl2PwJaY/R6KudSt6NbytuxszEDrVrttIaVB3pAPI0Vg0BIACCnCiMUDIo' +
   'Hd+lRu0ky4RAoAEDxbPNGO7K/1NSU0mRBwlcUbEMm6Mbv3rpjl67n3pDUY4Gglba6jAAlJpXa3SAbxJ9ONE+yk/c+9JMMnhH96Eo' +
   'RCBEG+8yjmCTXDdyeDfaiQi8VH3pJjB+UD613ttCDCf/9k=';
+// Geometria própria Nelson 3D (4.3.9, por aprovar): mesmas proporções visuais do
+// Medido 2026-12-28 nos ficheiros gerados pelo Nelson no MakerWorld
+// (spinner_1_Cor.3mf / spinner_2_Cor.3mf, "Nelson Varela", diâmetro 75) —
+// só referência de medição, ficheiro deles não é redistribuído:
+// print-in-place montado, Ø75 nominal (ponta das letras r37,5) × 14 mm;
+// disco r22 com chanfro 45° de z=4 a z=7 (face r19); letras base r20,
+// altura radial 17,5, espessura total 14; posições = caracteres+1
+// (mín. 12), 1.ª letra a 90°−passo, sentido horário, espaço fica vazio,
+// posição livre vazia. Cubo central em ampulheta:
+// cintura Ø8 (z 6–8), cones 45° até Ø19 nas faces (z 0,5–13,5);
+// furo do corpo com folga radial 0,8 nos cones (0,55 na cintura) —
+// o corpo roda à volta do cubo, sem rolamento nem montagem.
+// 2 cores deles = só o cubo na Cor 2; corpo (disco+letras) na Cor 1.
+const SP = {
+  slotsMin: 12,
+  esp: 14,               // espessura total (disco, letras e cubo)
+  rDisco: 22,            // disco Ø44 a meio, face Ø38 (chanfro 45°)
+  rBaseLetra: 20.8,
+  altLetra: 17.2,        // ponta a r38,0 (rmax medido 38,16 com overshoot do glifo)
+};
+function textoSpinner(nome, font, avisos) {
+  let texto = String(nome || '').toUpperCase().replace(/\s+/g, ' ').trim().slice(0, 20);
+  if (!texto) texto = 'NELSON';
+  const semAcento = { 'Á':'A','À':'A','Â':'A','Ã':'A','Ä':'A','É':'E','È':'E','Ê':'E','Ë':'E','Í':'I','Ì':'I','Î':'I','Ï':'I','Ó':'O','Ò':'O','Ô':'O','Õ':'O','Ö':'O','Ú':'U','Ù':'U','Û':'U','Ü':'U','Ñ':'N' };
+  const chars = [...texto].map(ch => {
+    if (ch === ' ') return ch;
+    if (hasGlyph(font, ch)) return ch;
+    if (semAcento[ch] && hasGlyph(font, semAcento[ch])) { avisos.push('Acentos simplificados (a fonte não tem esse glifo).'); return semAcento[ch]; }
+    avisos.push('Alguns caracteres não aparecem no spinner.');
+    return null;
+  }).filter(Boolean);
+  return chars.length ? chars : [...'NELSON'];
+}
+// Print-in-place: corpo + cubo já montados na mesa (z=0..14), como a referência.
+// preview e build devolvem a mesma geometria.
+function geometriaSpinner(ctx, nome, montado) {
+  const W = ctx.W, font = ctx.font; const avisos = [];
+  const chars = textoSpinner(nome, font, avisos);
+  const slots = Math.max(SP.slotsMin, chars.length + 1);
+  const passo = 360 / slots;
+  const H = Math.max(9, SP.altLetra * 14 / slots); // nomes longos: letras mais pequenas
+  const rBase = SP.rBaseLetra + (SP.altLetra - H); // ponta mantém r38,0
+  const sc = fontScale(font, H);
+  const solidos = [];
+  for (let i = 0; i < slots; i++) {
+    const ang = 270 - (i + 1) * passo; // posição a posição como o ficheiro medido (espaço/posição livre no topo)
+    const a = ang * Math.PI / 180;
+    const ch = chars[i];
+    let cs = null;
+    if (ch && ch !== ' ') cs = csFromPolys(W, charPolys(font, ch, sc));
+    if (cs) {
+      let b = cs.bounds();
+      const hg = b.max[1] - b.min[1];
+      if (hg > H) { cs = cs.scale([H / hg, H / hg]); b = cs.bounds(); }
+      const cx = (b.min[0] + b.max[0]) / 2;
+      cs = cs.translate([-cx, -b.min[1]]).scale([0.74, 1]); // Luckiest Guy estreitada 0,74× — IoU 0,91 vs silhueta medida (Titan One 0,62 dava 0,84 e letras arredondadas)
+    } // espaço e posição livre ficam vazios, como no ficheiro medido
+    if (cs) solidos.push(cs.extrude(SP.esp)
+      .rotate([0, 0, ang - 90])
+      .translate([rBase * Math.cos(a), rBase * Math.sin(a), 0]));
+  }
+  // disco por revolução: perfil (raio, z) com chanfro e furo cónico do cubo
+  const discoProf = new W.CrossSection([[
+    [10, 0], [19, 0], [22, 3], [22, 11], [19, 14], [10, 14], [10, 13],
+    [9.8, 12.8], [4.8, 7.8], [4.55, 7.55], [4.55, 6.45], [4.8, 6.2],
+    [9.8, 1.2], [10, 1],
+  ]]);
+  const disco = discoProf.revolve(160);
+  const corpo = W.Manifold.union([disco, ...solidos]);
+  // cubo central em ampulheta (segura-se com os dedos, o corpo roda à volta)
+  const cuboProf = new W.CrossSection([[
+    [0, 0], [9.5, 0], [9.5, 0.5], [4, 6], [4, 8], [9.5, 13.5], [9.5, 14], [0, 14],
+  ]]);
+  const cubo = cuboProf.revolve(160);
+  const bb = W.Manifold.compose([corpo, cubo]).boundingBox();
+  return {
+    pieces: [{ nome: 'spinner', partes: { corpo, cubo } }],
+    size: [bb.max[0] - bb.min[0], bb.max[1] - bb.min[1], bb.max[2] - bb.min[2]],
+    avisos: [...new Set(avisos)],
+    texto: chars.join(''),
+  };
+}
 export default {
   id: 'spinner',
-  versao: '1.1.0',
+  versao: '2.0.0',
   nome: 'Spinner com o teu nome',
   descricao: 'Fidget anti-stress personalizado: o teu nome ou palavra à volta do spinner, em 1 ou 2 cores. Desde 5,90 €.',
   semTexto: true, semFonte: true,
-  partes: [], parametros: [],
+  partes: [
+    { id: 'corpo', nome: 'Corpo (disco e letras)', slot: 1 },
+    { id: 'cubo', nome: 'Cubo central', slot: 2 },
+  ],
+  parametros: [],
   produto: {
-    online: true,               // aparece também na loja online (o litofano continua só local)
-    personalizavel: true,       // cartão pede nome/palavra + cores
-    preview3d: true,            // 4.3.8: render 3D no cartão (a foto deixa de ser o principal)
-    fontePreview: 'Lilita One',
-    precoPorCores: true,        // 1 cor = umaCor, 2 cores = duasCores (tabela «Preços»)
+    online: true,
+    personalizavel: true,
+    preview3d: true,
+    gera3mf: true,              // 4.3.9: gerador próprio — a encomenda gera o 3MF na app
+    fontePreview: 'Luckiest Guy',
+    precoPorCores: true,
     emoji: '🌀',
     titulo: 'Spinner com o teu nome',
     subtitulo: 'Fidget anti-stress personalizado',
@@ -540,7 +626,7 @@ export default {
     credito: 'Desenho original: Litolunar (MakerWorld), licença CC BY-SA',
     qtdAjuda: '(n.º de spinners)',
     estadoTexto: 'Spinner personalizado — escolhe o nome e as cores',
-    medidas: [], medidasTexto: '',
+    medidas: [75, 75, 14], medidasTexto: 'Ø75 × 14 mm',
     imagens: [
       { src: IMG, alt: 'Spinners coloridos com nomes personalizados: Lucas azul, Martina amarelo e Daniel verde-água' },
     ],
@@ -548,66 +634,13 @@ export default {
     imagemPDF: IMG,
     ficheiros: [],
     resumo: [
-      'Spinner: imprimir a partir do modelo original do Litolunar (MakerWorld, licença CC BY-SA), com o nome/palavra e as cores da encomenda.',
-      'A pré-visualização 3D é ilustrativa: personalizar o nome no modelo original antes de imprimir.',
+      'Spinner: 3MF gerado pela app, print-in-place já montado (corpo + cubo central, sem suportes nem montagem). Libertar com torção suave depois de arrefecer.',
+      'Cor 1 = corpo (disco e letras); Cor 2 = cubo central (1 cor = tudo na Cor 1).',
     ],
     fazerTexto: 'spinner personalizado',
     pdfTitulo: 'Proposta de spinner personalizado',
-    pdfRodape: 'Impresso em PLA. Imagem ilustrativa: as cores reais podem variar ligeiramente.',
+    pdfRodape: 'Impresso em PLA. As cores reais podem variar ligeiramente.',
   },
-
-  // 4.3.8: pré-visualização 3D ilustrativa — disco central + tampa + letras maiúsculas
-  // à volta do disco (como o modelo original), para o cliente ver/escolher antes de
-  // encomendar. Não é o ficheiro de impressão nem substitui o modelo do Litolunar.
-  // Devolve { pieces, size, avisos } no formato de mostrar() (partes: disco/letras).
-  preview(ctx, nome) {
-    const W = ctx.W, font = ctx.font; const avisos = [];
-    let texto = String(nome || '').toUpperCase().replace(/\s+/g, ' ').trim().slice(0, 20);
-    if (!texto) texto = 'NELSON';
-    // acentos PT: usa o glifo se a fonte o tiver; senão cai para a letra sem acento
-    const semAcento = { 'Á':'A','À':'A','Â':'A','Ã':'A','Ä':'A','É':'E','È':'E','Ê':'E','Ë':'E','Í':'I','Ì':'I','Î':'I','Ï':'I','Ó':'O','Ò':'O','Ô':'O','Õ':'O','Ö':'O','Ú':'U','Ù':'U','Û':'U','Ü':'U','Ñ':'N' };
-    const chars = [...texto].map(ch => {
-      if (ch === ' ') return ch;
-      if (hasGlyph(font, ch)) return ch;
-      if (semAcento[ch] && hasGlyph(font, semAcento[ch])) { avisos.push('Acentos simplificados na pré-visualização.'); return semAcento[ch]; }
-      avisos.push('Alguns caracteres não aparecem na pré-visualização.');
-      return null;
-    }).filter(Boolean);
-    const letrasTxt = chars.length ? chars : [...'NELSON'];
-    const n = letrasTxt.length;
-    const R_DISCO = 20.5, ESP = 8;             // disco central e espessura da peça
-    const R_LETRA = 28.5;                    // raio do centro das letras
-    // altura da letra: até 19 mm, encolhendo em nomes longos para caber no arco
-    const arco = 2 * Math.PI * R_LETRA / n;
-    const altLetra = Math.max(7.5, Math.min(19, arco * 1.9));
-    const sc = fontScale(font, altLetra);
-    const solidos = [];
-    letrasTxt.forEach((ch, i) => {
-      if (ch === ' ') return;
-      const cs = csFromPolys(W, charPolys(font, ch, sc));
-      if (!cs) return;
-      const b = cs.bounds(); const cx = (b.min[0] + b.max[0]) / 2, cy = (b.min[1] + b.max[1]) / 2;
-      // letra centrada na origem, topo para fora; começa no topo e lê-se no sentido horário
-      const ang = 90 - i * 360 / n;
-      const m = cs.translate([-cx, -cy]).extrude(ESP)
-        .rotate([0, 0, ang - 90])
-        .translate([R_LETRA * Math.cos(ang * Math.PI / 180), R_LETRA * Math.sin(ang * Math.PI / 180), 0]);
-      solidos.push(m);
-    });
-    const letras = solidos.length ? W.Manifold.union(solidos) : null;
-    // disco + aro de ligação às letras + tampa central (o «botão» onde se segura)
-    const disco = W.Manifold.union([
-      W.CrossSection.circle(R_DISCO, 96).extrude(ESP),
-      W.CrossSection.circle(R_LETRA - altLetra / 2 + 1.5, 96).extrude(ESP - 2.5),
-      W.CrossSection.circle(11, 72).extrude(ESP + 2.2),
-      W.CrossSection.circle(7.5, 72).extrude(ESP + 3.4),
-    ]);
-    const bb = W.Manifold.compose([disco, letras].filter(Boolean)).boundingBox();
-    return {
-      pieces: [{ nome: 'spinner', partes: { disco, letras } }],
-      size: [bb.max[0] - bb.min[0], bb.max[1] - bb.min[1], bb.max[2] - bb.min[2]],
-      avisos: [...new Set(avisos)],
-    };
-  },
-  build() { throw new Error('Este artigo é personalizado por encomenda e não gera peças na app.'); },
+  preview(ctx, nome) { return geometriaSpinner(ctx, nome, true); },
+  build(ctx, texto) { return geometriaSpinner(ctx, texto, false); },
 };
