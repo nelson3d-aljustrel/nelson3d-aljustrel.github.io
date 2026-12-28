@@ -8,7 +8,7 @@ import { runModel, folgas } from './build.js?v=2.1.0';
 import { build3MF, buildSTL, partesParaExportar } from './export.js?v=2.1.0';
 import { cilindroLimpeza } from './geom.js?v=2.1.0';
 import { vetorizarFicheiro } from './vetorizar.js?v=2.1.0';
-import { carregarPrecos, gravarPrecos, calcular, completar, euro, numero } from './precos.js?v=4.3.7';
+import { carregarPrecos, gravarPrecos, calcular, completar, euro, numero } from './precos.js?v=4.3.8';
 
 const $ = (id) => document.getElementById(id);
 const LS = 'pc3d.estado.v1';
@@ -117,7 +117,9 @@ async function escolherModelo(id, salvo = {}) {
   $('secTexto').hidden = !!m.semTexto; $('secFonte').hidden = !!m.semFonte; $('secImagem').hidden = m.entrada !== 'imagem';
   const P = !!m.produto; // 1.2.6: artigo de preço fixo (litofano) — sem peças geradas
   $('secMedidas').hidden = P; $('secCores').hidden = P; if ($('grpExportar')) $('grpExportar').hidden = P; $('topoBotoes').hidden = P; $('secProduto').hidden = !P;
-  $('canvas3d').hidden = P; $('vitrine').hidden = !P; $('info').hidden = P;
+  const preview = !!(P && m.produto.preview3d); // 4.3.8: spinner mostra render 3D no cartão
+  if (!preview) reporCanvas();
+  $('canvas3d').hidden = P && !preview; $('vitrine').hidden = !P; $('info').hidden = P;
   if (P) { st.partSlots = {}; st.params = {}; await mostrarProduto(m, salvo); guardar(); return; }
   window.dispatchEvent(new Event('resize')); // o canvas pode ter estado escondido (artigo de preço fixo)
   const pm = (salvo.paramsPorModelo || JSON.parse(localStorage.getItem(LS) || '{}').paramsPorModelo || {})[id] || {};
@@ -162,6 +164,35 @@ function lerPersonalizacao(m) {
   const nCores = Math.min(2, Math.max(1, +($('vNCores')?.value || 1)));
   return { nome: $('vNome').value.trim(), nCores, cor1: $('vCor1')?.value || st.slots[0], cor2: $('vCor2')?.value || st.slots[1] };
 }
+
+// 4.3.8: o canvas 3D muda-se para dentro do cartão do spinner (galeria) e volta
+// ao sítio original nos outros modelos/artigos.
+let canvasCasa = null;
+function reporCanvas() {
+  const el = $('canvas3d'); if (!el || !canvasCasa) return;
+  if (el.parentElement !== canvasCasa.pai) canvasCasa.pai.insertBefore(el, canvasCasa.seguinte);
+}
+let timerPreview = null;
+function agendarPreview(m) { clearTimeout(timerPreview); timerPreview = setTimeout(() => atualizarPreview(m), 220); }
+async function atualizarPreview(m) {
+  if (!m?.produto?.preview3d || st.modelo !== m || !$('vNome')) return;
+  try {
+    const pers = lerPersonalizacao(m);
+    const font = await carregarFonte(m.produto.fontePreview || 'Lilita One');
+    const res = m.preview({ W, font }, pers?.nome || '');
+    st.res = res;
+    // cores do cartão: Cor 1 = disco, Cor 2 = letras (1 cor = tudo na Cor 1);
+    // slots temporários só para mostrar(), sem mexer nas cores guardadas
+    const slotsAntes = st.slots;
+    st.slots = [pers.cor1, pers.cor2, ...slotsAntes.slice(2)];
+    st.partSlots = { disco: 1, letras: pers.nCores >= 2 ? 2 : 1 };
+    mostrar(res);
+    st.slots = slotsAntes;
+    $('medidas').textContent = `${res.size[0].toFixed(0)} × ${res.size[1].toFixed(0)} mm · pré-visualização`;
+    const av = $('vAvisos'); if (av) { av.textContent = (res.avisos || []).join(' '); av.hidden = !(res.avisos || []).length; }
+    if ($('loader3d')) $('loader3d').hidden = true;
+  } catch (e) { console.error('Pré-visualização spinner', e); }
+}
 async function mostrarProduto(m, salvo = {}) {
   const P = m.produto; limparCena(); st.res = null;
   $('medidas').textContent = P.medidasTexto || ''; $('avisos').textContent = '';
@@ -176,11 +207,15 @@ async function mostrarProduto(m, salvo = {}) {
   const persHtml = P.personalizavel ? `<div class="pers">
       <label>Nome ou palavra <input id="vNome" type="text" maxlength="20" placeholder="Ex.: MARTINA" autocomplete="off" value="${esc(nomeIni)}"></label>
       <label>N.º de cores <select id="vNCores"><option value="1" ${nCoresIni === 1 ? 'selected' : ''}>1 cor — ${euro(+precosM.umaCor || 0)}</option><option value="2" ${nCoresIni === 2 ? 'selected' : ''}>2 cores — ${euro(+precosM.duasCores || 0)}</option></select></label>
-      <div class="persCores"><label>Cor 1 <select id="vCor1">${opcoesCor(cor1Ini)}</select></label>
-      <label>Cor 2 <select id="vCor2" ${nCoresIni === 1 ? 'disabled' : ''}>${opcoesCor(cor2Ini)}</select></label></div>
+      <div class="persCores"><label>${P.preview3d ? 'Cor 1 · disco' : 'Cor 1'} <select id="vCor1">${opcoesCor(cor1Ini)}</select></label>
+      <label>${P.preview3d ? 'Cor 2 · letras' : 'Cor 2'} <select id="vCor2" ${nCoresIni === 1 ? 'disabled' : ''}>${opcoesCor(cor2Ini)}</select></label></div>
+      ${P.preview3d ? '<div id="vAvisos" class="avisos" hidden></div>' : ''}
     </div>` : '';
-  v.innerHTML = `<div class="cartao"><div class="galeria"><img class="grande" src="${P.imagens[0].src}" alt="${esc(P.imagens[0].alt)}">
-      <div class="mini">${P.imagens.map((im, i) => `<img src="${im.src}" alt="${esc(im.alt)}" title="${esc(im.alt)}" data-i="${i}" class="${i ? '' : 'sel'}">`).join('')}</div></div>
+  const galeria = P.preview3d
+    ? `<div class="preview3d" id="vPreview"></div><p class="previewNota">Pré-visualização 3D — escreve o nome, escolhe as cores e roda com o dedo/rato para veres o teu spinner.</p>`
+    : `<img class="grande" src="${P.imagens[0].src}" alt="${esc(P.imagens[0].alt)}">
+      <div class="mini">${P.imagens.map((im, i) => `<img src="${im.src}" alt="${esc(im.alt)}" title="${esc(im.alt)}" data-i="${i}" class="${i ? '' : 'sel'}">`).join('')}</div>`;
+  v.innerHTML = `<div class="cartao"><div class="galeria">${galeria}</div>
     <div class="det"><h2>${esc(P.titulo)}</h2><div class="sub">${esc(P.subtitulo || '')}</div>
       <div class="preco" id="vPreco">—</div><div class="selo">${esc(P.selo || 'Preço fixo · vela LED incluída')}</div>
       <p>${esc(P.texto || '')}</p>
@@ -189,16 +224,24 @@ async function mostrarProduto(m, salvo = {}) {
       <div class="comprar"><input id="vQtd" type="number" min="1" step="1" value="${Math.max(1, Math.floor(+$('qtd').value || 1))}" title="Quantidade"><button id="vAdd">🛒 Adicionar ao carrinho</button></div>
       <div class="tot" id="vTot"></div>${P.medidasTexto ? `<div class="med">Medidas: ${esc(P.medidasTexto)}</div>` : ''}${P.credito ? `<p class="credito">${esc(P.credito)}</p>` : ''}</div></div>`;
   v.querySelectorAll('.mini img').forEach(im => im.onclick = () => { v.querySelector('.grande').src = im.src; v.querySelector('.grande').alt = im.alt; v.querySelectorAll('.mini img').forEach(x => x.classList.toggle('sel', x === im)); });
+  if (P.preview3d) { // canvas 3D passa a viver na galeria do cartão
+    const el = $('canvas3d');
+    if (!canvasCasa) canvasCasa = { pai: el.parentElement, seguinte: el.nextSibling };
+    $('vPreview').appendChild(el); el.hidden = false;
+    window.dispatchEvent(new Event('resize'));
+  }
   $('vQtd').oninput = () => { $('qtd').value = String(Math.max(1, Math.floor(+$('vQtd').value || 1))); atualizarPreco(); };
   $('vAdd').onclick = () => adicionarAoCarrinho().catch(e => toast('Erro: ' + e.message));
   if (P.personalizavel) {
-    $('vNome').oninput = () => atualizarPreco();
-    $('vNCores').onchange = () => { $('vCor2').disabled = +$('vNCores').value < 2; atualizarPreco(); };
-    $('vCor1').onchange = () => atualizarPreco(); $('vCor2').onchange = () => atualizarPreco();
+    $('vNome').oninput = () => { atualizarPreco(); if (P.preview3d) agendarPreview(m); };
+    $('vNCores').onchange = () => { $('vCor2').disabled = +$('vNCores').value < 2; atualizarPreco(); if (P.preview3d) agendarPreview(m); };
+    $('vCor1').onchange = () => { atualizarPreco(); if (P.preview3d) agendarPreview(m); };
+    $('vCor2').onchange = () => { atualizarPreco(); if (P.preview3d) agendarPreview(m); };
   }
   $('secProduto').innerHTML = `<label>Artigo</label><div class="desc"><b>${esc(P.titulo)}</b> — ${esc(P.subtitulo || '')}</div><ul>${P.inclui.map(t => `<li>${esc(t)}</li>`).join('')}</ul>${P.credito ? `<p class="credito">${esc(P.credito)}</p>` : ''}`;
   imagemDataURL(P.miniatura).catch(() => { }); imagemDataURL(P.imagemPDF).catch(() => { });
   setEstado(P.estadoTexto || 'Artigo de preço fixo', 'ok'); atualizarPreco();
+  if (P.preview3d) await atualizarPreview(m);
 }
 
 function desenharParams() {

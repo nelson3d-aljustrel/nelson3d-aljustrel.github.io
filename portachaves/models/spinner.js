@@ -1,11 +1,13 @@
-// Spinner com nome personalizado (4.3.7): fidget anti-stress com o nome/palavra do cliente.
-// Artigo personalizável sem geometria gerada (como o litofano): a app mostra o cartão,
-// recolhe nome + 1/2 cores, conta o preço da tabela «Preços» (1 cor / 2 cores) e a
-// encomenda segue pelo carrinho normal (site e app local). A impressão faz-se a partir
-// do modelo original do Litolunar — a app NÃO gera o spinner nem distribui o modelo.
+// Spinner com nome personalizado (4.3.7; pré-visualização 3D 4.3.8): fidget anti-stress
+// com o nome/palavra do cliente. Artigo personalizável: o cartão mostra o render 3D
+// (disco + letras à volta, nas cores escolhidas, rodável), recolhe nome + 1/2 cores,
+// conta o preço da tabela «Preços» (1 cor / 2 cores) e a encomenda segue pelo carrinho
+// normal (site e app local). A impressão faz-se a partir do modelo original do
+// Litolunar — a pré-visualização é só ilustrativa e a app NÃO distribui o modelo.
 // A foto vai em data-URI (base64) dentro deste ficheiro porque a publicação no GitHub
 // pela API só aceita texto UTF-8 (o mesmo motivo das fontes/.wasm em .b64.txt);
 // a foto original fica em app/assets/produtos/spinner-nome.jpg.
+import { charPolys, csFromPolys, fontScale, hasGlyph } from '../core/geom.js';
 const IMG =
   'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSF' +
   'BQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJ' +
@@ -517,7 +519,7 @@ const IMG =
   'RCBEG+8yjmCTXDdyeDfaiQi8VH3pJjB+UD613ttCDCf/9k=';
 export default {
   id: 'spinner',
-  versao: '1.0.0',
+  versao: '1.1.0',
   nome: 'Spinner com o teu nome',
   descricao: 'Fidget anti-stress personalizado: o teu nome ou palavra à volta do spinner, em 1 ou 2 cores. Desde 5,90 €.',
   semTexto: true, semFonte: true,
@@ -525,6 +527,8 @@ export default {
   produto: {
     online: true,               // aparece também na loja online (o litofano continua só local)
     personalizavel: true,       // cartão pede nome/palavra + cores
+    preview3d: true,            // 4.3.8: render 3D no cartão (a foto deixa de ser o principal)
+    fontePreview: 'Lilita One',
     precoPorCores: true,        // 1 cor = umaCor, 2 cores = duasCores (tabela «Preços»)
     emoji: '🌀',
     titulo: 'Spinner com o teu nome',
@@ -545,11 +549,65 @@ export default {
     ficheiros: [],
     resumo: [
       'Spinner: imprimir a partir do modelo original do Litolunar (MakerWorld, licença CC BY-SA), com o nome/palavra e as cores da encomenda.',
-      'A app não gera o spinner: personalizar o nome no modelo original antes de imprimir.',
+      'A pré-visualização 3D é ilustrativa: personalizar o nome no modelo original antes de imprimir.',
     ],
     fazerTexto: 'spinner personalizado',
     pdfTitulo: 'Proposta de spinner personalizado',
     pdfRodape: 'Impresso em PLA. Imagem ilustrativa: as cores reais podem variar ligeiramente.',
+  },
+
+  // 4.3.8: pré-visualização 3D ilustrativa — disco central + tampa + letras maiúsculas
+  // à volta do disco (como o modelo original), para o cliente ver/escolher antes de
+  // encomendar. Não é o ficheiro de impressão nem substitui o modelo do Litolunar.
+  // Devolve { pieces, size, avisos } no formato de mostrar() (partes: disco/letras).
+  preview(ctx, nome) {
+    const W = ctx.W, font = ctx.font; const avisos = [];
+    let texto = String(nome || '').toUpperCase().replace(/\s+/g, ' ').trim().slice(0, 20);
+    if (!texto) texto = 'NELSON';
+    // acentos PT: usa o glifo se a fonte o tiver; senão cai para a letra sem acento
+    const semAcento = { 'Á':'A','À':'A','Â':'A','Ã':'A','Ä':'A','É':'E','È':'E','Ê':'E','Ë':'E','Í':'I','Ì':'I','Î':'I','Ï':'I','Ó':'O','Ò':'O','Ô':'O','Õ':'O','Ö':'O','Ú':'U','Ù':'U','Û':'U','Ü':'U','Ñ':'N' };
+    const chars = [...texto].map(ch => {
+      if (ch === ' ') return ch;
+      if (hasGlyph(font, ch)) return ch;
+      if (semAcento[ch] && hasGlyph(font, semAcento[ch])) { avisos.push('Acentos simplificados na pré-visualização.'); return semAcento[ch]; }
+      avisos.push('Alguns caracteres não aparecem na pré-visualização.');
+      return null;
+    }).filter(Boolean);
+    const letrasTxt = chars.length ? chars : [...'NELSON'];
+    const n = letrasTxt.length;
+    const R_DISCO = 20.5, ESP = 8;             // disco central e espessura da peça
+    const R_LETRA = 28.5;                    // raio do centro das letras
+    // altura da letra: até 19 mm, encolhendo em nomes longos para caber no arco
+    const arco = 2 * Math.PI * R_LETRA / n;
+    const altLetra = Math.max(7.5, Math.min(19, arco * 1.9));
+    const sc = fontScale(font, altLetra);
+    const solidos = [];
+    letrasTxt.forEach((ch, i) => {
+      if (ch === ' ') return;
+      const cs = csFromPolys(W, charPolys(font, ch, sc));
+      if (!cs) return;
+      const b = cs.bounds(); const cx = (b.min[0] + b.max[0]) / 2, cy = (b.min[1] + b.max[1]) / 2;
+      // letra centrada na origem, topo para fora; começa no topo e lê-se no sentido horário
+      const ang = 90 - i * 360 / n;
+      const m = cs.translate([-cx, -cy]).extrude(ESP)
+        .rotate([0, 0, ang - 90])
+        .translate([R_LETRA * Math.cos(ang * Math.PI / 180), R_LETRA * Math.sin(ang * Math.PI / 180), 0]);
+      solidos.push(m);
+    });
+    const letras = solidos.length ? W.Manifold.union(solidos) : null;
+    // disco + aro de ligação às letras + tampa central (o «botão» onde se segura)
+    const disco = W.Manifold.union([
+      W.CrossSection.circle(R_DISCO, 96).extrude(ESP),
+      W.CrossSection.circle(R_LETRA - altLetra / 2 + 1.5, 96).extrude(ESP - 2.5),
+      W.CrossSection.circle(11, 72).extrude(ESP + 2.2),
+      W.CrossSection.circle(7.5, 72).extrude(ESP + 3.4),
+    ]);
+    const bb = W.Manifold.compose([disco, letras].filter(Boolean)).boundingBox();
+    return {
+      pieces: [{ nome: 'spinner', partes: { disco, letras } }],
+      size: [bb.max[0] - bb.min[0], bb.max[1] - bb.min[1], bb.max[2] - bb.min[2]],
+      avisos: [...new Set(avisos)],
+    };
   },
   build() { throw new Error('Este artigo é personalizado por encomenda e não gera peças na app.'); },
 };
