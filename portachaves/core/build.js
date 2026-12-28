@@ -23,7 +23,8 @@ export function runModel(ctx, model, texto, params) {
   const bb = W.Manifold.compose(all).boundingBox();
   const dx = -(bb.min[0] + bb.max[0]) / 2, dy = -(bb.min[1] + bb.max[1]) / 2, dz = -bb.min[2];
   for (const pc of res.pieces) {
-    for (const k in pc.partes) { const m = limpar(W, pc.partes[k]); pc.partes[k] = m ? m.translate([dx, dy, dz]) : null; }
+    // 4.3.13: modelos com letras finas (Marco N2) baixam o volume mínimo do componente
+    for (const k in pc.partes) { const m = limpar(W, pc.partes[k], res.minVolComponente ?? 0.5); pc.partes[k] = m ? m.translate([dx, dy, dz]) : null; }
     if (pc.junta) pc.junta.pivo = [pc.junta.pivo[0] + dx, pc.junta.pivo[1] + dy, pc.junta.pivo[2] + dz];
   }
   const partes = {};

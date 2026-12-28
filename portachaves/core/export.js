@@ -79,9 +79,9 @@ export function partesParaExportar(model, res, slots, nomesCores = {}) {
   for (const def of model.partes) {
     const m = res.partes[def.id]; if (!m || m.isEmpty()) continue;
     const s = slots[def.id] || def.slot;
-    out.push({ slot: s, nome: `${def.nome} - Cor ${s}${nomesCores[s] ? ' (' + nomesCores[s] + ')' : ''}`, manifold: m });
+    out.push({ slot: s, ordem: def.ordem, nome: `${def.nome} - Cor ${s}${nomesCores[s] ? ' (' + nomesCores[s] + ')' : ''}`, manifold: m });
   }
-  return out.sort((a, b) => a.slot - b.slot);
+  return out.sort((a, b) => (a.ordem ?? a.slot) - (b.ordem ?? b.slot)); // 4.3.13: def.ordem manda (Mesa1/2/3 do Marco N2)
 }
 
 export function objText(m) {

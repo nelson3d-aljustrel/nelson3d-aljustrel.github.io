@@ -39,6 +39,14 @@
       "extraTextura": 0.5,
       "manual": false
     },
+    "marco_n2": {
+      "nome": "Marco N2 km 619",
+      "umaCor": 4,
+      "duasCores": 5,
+      "semNome": 4,
+      "comNome": 5,
+      "manual": false
+    },
     "contorno": {
       "nome": "Nome com contorno",
       "umaCor": 4,

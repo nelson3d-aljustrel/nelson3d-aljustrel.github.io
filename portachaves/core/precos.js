@@ -35,7 +35,7 @@ export async function gravarPrecos(cfg) {
 
 // itens: [{ nome, letras }], cores: n.º de cores diferentes usadas
 // produto = artigo de preço fixo (1.2.6, ex.: litofano): sem extra de cores/letras e fora do desconto «leva N» dos porta-chaves
-export function calcular(cfg, { modeloId, modeloNome, itens, cores, qtd, precoManual, produto = false, precoPorCores = false, textura = null }) {
+export function calcular(cfg, { modeloId, modeloNome, itens, cores, qtd, precoManual, produto = false, precoPorCores = false, textura = null, precoPorNome = false, comNome = false, versaoNome = '', nomePersonalizado = '' }) {
   const md = cfg.modelos[modeloId] || { nome: modeloNome, manual: true };
   const manualNum = numero(precoManual);
   const usaManual = !isNaN(manualNum) && manualNum >= 0;
@@ -47,7 +47,13 @@ export function calcular(cfg, { modeloId, modeloNome, itens, cores, qtd, precoMa
     let base, detalhe = [];
     if (usaManual) { base = manualNum; detalhe.push('preço manual'); }
     else {
-      if (produto) { base = precoPorCores && cores >= 2 ? +md.duasCores : +md.umaCor; detalhe.push(precoPorCores ? (cores >= 2 ? '2 cores' : '1 cor') : 'preço fixo');
+      if (produto) {
+        if (precoPorNome) { // 4.3.13 Marco N2: sem nome / com nome, itemizado (versão + nome)
+          const sem = +(md.semNome ?? md.umaCor) || 0, com = +(md.comNome ?? md.duasCores) || 0;
+          base = comNome ? com : sem;
+          if (versaoNome) detalhe.push(`versão ${versaoNome}`);
+          detalhe.push(comNome ? `+${euro(com - sem)} (nome «${nomePersonalizado}» na base)` : 'sem nome');
+        } else { base = precoPorCores && cores >= 2 ? +md.duasCores : +md.umaCor; detalhe.push(precoPorCores ? (cores >= 2 ? '2 cores' : '1 cor') : 'preço fixo'); }
         if (textura) { const exT = md.extraTextura != null ? +md.extraTextura : (+cfg.extraTextura || 0); if (exT) { base += exT; detalhe.push(`+${euro(exT)} (textura ${textura})`); } else detalhe.push(`textura ${textura}`); }
         linhas.push({ nome: it.nome, letras: 0, unit: base, qtd: q, subtotal: base * q, detalhe: detalhe.join(', ') }); continue; }
       base = cores >= 2 ? +md.duasCores : +md.umaCor; detalhe.push(cores >= 2 ? `${cores} cores` : '1 cor');
