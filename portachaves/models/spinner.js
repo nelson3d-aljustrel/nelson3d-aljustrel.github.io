@@ -531,10 +531,11 @@ const IMG =
 // 2 cores deles = só o cubo na Cor 2; corpo (disco+letras) na Cor 1.
 const SP = {
   slotsMin: 12,
-  esp: 14,               // espessura total (disco, letras e cubo)
-  rDisco: 22,            // disco Ø44 a meio, face Ø38 (chanfro 45°)
-  rBaseLetra: 20.8,
-  altLetra: 17.2,        // ponta a r38,0 (rmax medido 38,16 com overshoot do glifo)
+  esp: 12,               // espessura total (era 14; -15% também na espessura)
+  rDisco: 18.7,          // disco Ø37,4 a meio, face Ø32,3 (chanfro 45°)
+  rBaseLetra: 17.7,
+  altLetra: 14.6,        // ponta a r32,3 → total ~Ø64,6 (era ~75, -15%)
+  boleado: 0.7,          // boleado/chanfro suave nas duas faces das letras (tipo capa CARLA)
 };
 function textoSpinner(nome, font, avisos) {
   let texto = String(nome || '').toUpperCase().replace(/\s+/g, ' ').trim().slice(0, 20);
@@ -549,17 +550,52 @@ function textoSpinner(nome, font, avisos) {
   }).filter(Boolean);
   return chars.length ? chars : [...'NELSON'];
 }
+
+// Letra com boleado nas duas faces: núcleo + 4 degraus de offset de cada lado
+// (0,7 mm de altura e 0,7 mm de recuo, perfil suave ao toque, tipo capa CARLA).
+function letraBoleada(W, cs) {
+  const b = SP.boleado, n = 4, dz = b / n;
+  const partes = [cs.extrude(SP.esp - 2 * b).translate([0, 0, b])];
+  for (let k = 0; k < n; k++) {
+    const recuo = b * Math.cos((k + 0.5) / n * Math.PI / 2); // perfil arredondado
+    const camada = cs.offset(-recuo, 'Round');
+    if (!camada.isEmpty()) {
+      partes.push(camada.extrude(dz).translate([0, 0, k * dz]));                    // face de baixo
+      partes.push(camada.extrude(dz).translate([0, 0, SP.esp - (k + 1) * dz]));     // face de cima
+    }
+  }
+  return W.Manifold.union(partes);
+}
 // Print-in-place: corpo + cubo já montados na mesa (z=0..14), como a referência.
 // preview e build devolvem a mesma geometria.
-function geometriaSpinner(ctx, nome, montado) {
+
+// Textura em relevo (4.3.12, +0,50 €): mesmo padrão da letra articulada,
+// só na face de cima das letras e do disco — nunca no cubo/mecanismo.
+export const TEXTURAS_SPINNER = { diagonal:'Diagonal', diamante:'Diamante', pontos:'Pontos', ondas:'Ondas', hexagonos:'Hexágonos' };
+function padraoTextura(W, zona, tipo) {
+  const capsula=(x0,y0,x1,y1,w)=>{const r=w/2;return W.CrossSection.circle(r,24).translate([x0,y0]).add(W.CrossSection.circle(r,24).translate([x1,y1])).hull();};
+  const b=zona.bounds(); const [x0,y0,x1,y1]=[b.min[0]-4,b.min[1]-4,b.max[0]+4,b.max[1]+4];
+  const cx=(b.min[0]+b.max[0])/2, cy=(b.min[1]+b.max[1])/2; const partes=[];
+  const rib=(ang,off,w=1.3)=>{const a=ang*Math.PI/180,L=110,dx=Math.cos(a),dy=Math.sin(a),nx=-dy,ny=dx,px=cx+nx*off,py=cy+ny*off;partes.push(capsula(px-dx*L/2,py-dy*L/2,px+dx*L/2,py+dy*L/2,w));};
+  if(tipo==='diagonal'){for(let o=-70;o<=70;o+=3.4)rib(45,o);}
+  else if(tipo==='diamante'){for(let o=-70;o<=70;o+=3.4){rib(45,o);rib(-45,o);}}
+  else if(tipo==='pontos'){for(let y=y0,j=0;y<=y1;y+=3.4,j++)for(let x=x0+(j%2)*1.7;x<=x1;x+=3.4)partes.push(W.CrossSection.circle(0.85,28).translate([x,y]));}
+  else if(tipo==='ondas'){for(let y=y0;y<=y1;y+=3.6){let prev=null;for(let x=x0;x<=x1;x+=2.2){const q=[x,y+0.95*Math.sin((x-x0)/7.2*2*Math.PI)];if(prev)partes.push(capsula(prev[0],prev[1],q[0],q[1],1.15));prev=q;}}}
+  else if(tipo==='hexagonos'){const R=2.6,w=1.0;const hex=(hx,hy,r)=>new W.CrossSection([Array.from({length:6},(_,i)=>{const a=Math.PI/3*i+Math.PI/6;return[hx+r*Math.cos(a),hy+r*Math.sin(a)];})]);const dx=Math.sqrt(3)*R,dy=1.5*R;for(let row=0,y=y0;y<=y1+R;y+=dy,row++)for(let x=x0+(row%2)*dx/2;x<=x1+R;x+=dx)partes.push(hex(x,y,R).subtract(hex(x,y,R-w)));}
+  if(!partes.length)return null;
+  let pad=partes[0]; for(let i=1;i<partes.length;i++)pad=pad.add(partes[i]);
+  const r=pad.intersect(zona); return r.isEmpty()?null:r;
+}
+
+function geometriaSpinner(ctx, nome, montado, params = {}) {
   const W = ctx.W, font = ctx.font; const avisos = [];
   const chars = textoSpinner(nome, font, avisos);
   const slots = Math.max(SP.slotsMin, chars.length + 1);
   const passo = 360 / slots;
-  const H = Math.max(9, SP.altLetra * 14 / slots); // nomes longos: letras mais pequenas
+  const H = Math.max(8, SP.altLetra * 14 / slots); // nomes longos: letras mais pequenas
   const rBase = SP.rBaseLetra + (SP.altLetra - H); // ponta mantém r38,0
   const sc = fontScale(font, H);
-  const solidos = [];
+  const solidos = []; const formasLetras = [];
   for (let i = 0; i < slots; i++) {
     const ang = 270 - (i + 1) * passo; // posição a posição como o ficheiro medido (espaço/posição livre no topo)
     const a = ang * Math.PI / 180;
@@ -573,21 +609,33 @@ function geometriaSpinner(ctx, nome, montado) {
       const cx = (b.min[0] + b.max[0]) / 2;
       cs = cs.translate([-cx, -b.min[1]]).scale([0.74, 1]); // Luckiest Guy estreitada 0,74× — IoU 0,91 vs silhueta medida (Titan One 0,62 dava 0,84 e letras arredondadas)
     } // espaço e posição livre ficam vazios, como no ficheiro medido
-    if (cs) solidos.push(cs.extrude(SP.esp)
+    if (cs) formasLetras.push(cs.rotate(ang - 90).translate([rBase * Math.cos(a), rBase * Math.sin(a)]));
+    if (cs) solidos.push(letraBoleada(W, cs)
+
       .rotate([0, 0, ang - 90])
       .translate([rBase * Math.cos(a), rBase * Math.sin(a), 0]));
   }
   // disco por revolução: perfil (raio, z) com chanfro e furo cónico do cubo
+  // Folgas do mecanismo MANTIDAS (não escaladas): cintura 0,55 radial,
+  // cones ~0,8 perpendicular — só o invólucro encolheu 15%.
   const discoProf = new W.CrossSection([[
-    [10, 0], [19, 0], [22, 3], [22, 11], [19, 14], [10, 14], [10, 13],
-    [9.8, 12.8], [4.8, 7.8], [4.55, 7.55], [4.55, 6.45], [4.8, 6.2],
-    [9.8, 1.2], [10, 1],
+    [8.6, 0], [16.15, 0], [18.7, 2.55], [18.7, 9.45], [16.15, 12], [8.6, 12], [8.6, 11.1],
+    [8.4, 10.9], [4.4, 6.6], [4.15, 6.35], [4.15, 5.65], [4.4, 5.4],
+    [8.4, 1.1], [8.6, 0.9],
   ]]);
   const disco = discoProf.revolve(160);
+  if (params.acabamento === 'texturado') {
+    const tipo = TEXTURAS_SPINNER[params.textura] ? params.textura : 'diagonal';
+    // zona: letras recuadas 0,9 (fora do boleado) + anel do disco r9,6–15,4 (longe do furo do cubo r8,6 e do chanfro)
+    let zona = W.CrossSection.circle(15.4, 128).subtract(W.CrossSection.circle(9.6, 128));
+    for (const f of formasLetras) { const z = f.offset(-0.9, 'Round', 2, 32); if (!z.isEmpty()) zona = zona.add(z); }
+    const pad = padraoTextura(W, zona, tipo);
+    if (pad) solidos.push(pad.extrude(0.45).translate([0, 0, SP.esp - 0.05])); // relevo 0,4 na face, mesma cor do corpo
+  }
   const corpo = W.Manifold.union([disco, ...solidos]);
   // cubo central em ampulheta (segura-se com os dedos, o corpo roda à volta)
   const cuboProf = new W.CrossSection([[
-    [0, 0], [9.5, 0], [9.5, 0.5], [4, 6], [4, 8], [9.5, 13.5], [9.5, 14], [0, 14],
+    [0, 0], [8.1, 0], [8.1, 0.5], [3.6, 5], [3.6, 7], [8.1, 11.5], [8.1, 12], [0, 12],
   ]]);
   const cubo = cuboProf.revolve(160);
   const bb = W.Manifold.compose([corpo, cubo]).boundingBox();
@@ -608,7 +656,12 @@ export default {
     { id: 'corpo', nome: 'Corpo (disco e letras)', slot: 1 },
     { id: 'cubo', nome: 'Cubo central', slot: 2 },
   ],
-  parametros: [],
+  parametros: [
+    { id: 'acabamento', nome: 'Acabamento', tipo: 'escolha', cliente: true,
+      opcoes: [['liso', 'Liso'], ['texturado', 'Texturado (+0,50 €)']], valor: 'liso' },
+    { id: 'textura', nome: 'Textura', tipo: 'escolha', cliente: true, soSe: ['acabamento', 'texturado'],
+      opcoes: Object.entries(TEXTURAS_SPINNER), valor: 'diagonal' },
+  ],
   produto: {
     online: true,
     personalizavel: true,
@@ -616,17 +669,18 @@ export default {
     gera3mf: true,              // 4.3.9: gerador próprio — a encomenda gera o 3MF na app
     fontePreview: 'Luckiest Guy',
     precoPorCores: true,
+    textura: true,              // 4.3.12: liso/texturado (+0,50 €) no cartão
     emoji: '🌀',
     titulo: 'Spinner com o teu nome',
     subtitulo: 'Fidget anti-stress personalizado',
-    selo: '1 cor 5,90 € · 2 cores 12,90 €',
+    selo: '1 cor 5,90 € · 2 cores 12,90 € · textura +0,50 €',
     texto: 'Um spinner anti-stress com o teu nome ou palavra à escolha, impresso em 3D em PLA e pronto a girar. Escolhe o nome e as cores: 1 cor por 5,90 € ou 2 cores por 12,90 €.',
-    inclui: ['Nome ou palavra à escolha', '1 cor (5,90 €) ou 2 cores (12,90 €)', 'Impresso em PLA, pronto a girar'],
+    inclui: ['Nome ou palavra à escolha', '1 cor (5,90 €) ou 2 cores (12,90 €)', 'Acabamento liso ou texturado (+0,50 €)', 'Impresso em PLA, pronto a girar'],
     incluiCurto: ['Nome ou palavra à escolha', 'Impresso em PLA'],
     credito: 'Desenho original: Litolunar (MakerWorld), licença CC BY-SA',
     qtdAjuda: '(n.º de spinners)',
     estadoTexto: 'Spinner personalizado — escolhe o nome e as cores',
-    medidas: [75, 75, 14], medidasTexto: 'Ø75 × 14 mm',
+    medidas: [65, 65, 12], medidasTexto: 'Ø65 × 12 mm',
     imagens: [
       { src: IMG, alt: 'Spinners coloridos com nomes personalizados: Lucas azul, Martina amarelo e Daniel verde-água' },
     ],
@@ -641,6 +695,6 @@ export default {
     pdfTitulo: 'Proposta de spinner personalizado',
     pdfRodape: 'Impresso em PLA. As cores reais podem variar ligeiramente.',
   },
-  preview(ctx, nome) { return geometriaSpinner(ctx, nome, true); },
-  build(ctx, texto) { return geometriaSpinner(ctx, texto, false); },
+  preview(ctx, nome, params) { return geometriaSpinner(ctx, nome, true, params); },
+  build(ctx, texto, params) { return geometriaSpinner(ctx, texto, false, params); },
 };

@@ -47,7 +47,9 @@ export function calcular(cfg, { modeloId, modeloNome, itens, cores, qtd, precoMa
     let base, detalhe = [];
     if (usaManual) { base = manualNum; detalhe.push('preço manual'); }
     else {
-      if (produto) { base = precoPorCores && cores >= 2 ? +md.duasCores : +md.umaCor; detalhe.push(precoPorCores ? (cores >= 2 ? '2 cores' : '1 cor') : 'preço fixo'); linhas.push({ nome: it.nome, letras: 0, unit: base, qtd: q, subtotal: base * q, detalhe: detalhe.join(', ') }); continue; }
+      if (produto) { base = precoPorCores && cores >= 2 ? +md.duasCores : +md.umaCor; detalhe.push(precoPorCores ? (cores >= 2 ? '2 cores' : '1 cor') : 'preço fixo');
+        if (textura) { const exT = md.extraTextura != null ? +md.extraTextura : (+cfg.extraTextura || 0); if (exT) { base += exT; detalhe.push(`+${euro(exT)} (textura ${textura})`); } else detalhe.push(`textura ${textura}`); }
+        linhas.push({ nome: it.nome, letras: 0, unit: base, qtd: q, subtotal: base * q, detalhe: detalhe.join(', ') }); continue; }
       base = cores >= 2 ? +md.duasCores : +md.umaCor; detalhe.push(cores >= 2 ? `${cores} cores` : '1 cor');
       if (extraCor) { base += extraCor; detalhe.push(`+${euro(extraCor)} (${cores} cores)`); }
       if (textura) { const exT = +cfg.extraTextura || 0; if (exT) { base += exT; detalhe.push(`+${euro(exT)} (textura ${textura})`); } else detalhe.push(`textura ${textura}`); }

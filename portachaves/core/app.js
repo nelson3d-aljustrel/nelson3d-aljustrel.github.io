@@ -162,7 +162,7 @@ async function imagemDataURL(src) {
 function lerPersonalizacao(m) {
   if (!m?.produto?.personalizavel || !$('vNome')) return null;
   const nCores = Math.min(2, Math.max(1, +($('vNCores')?.value || 1)));
-  return { nome: $('vNome').value.trim().toUpperCase(), nCores, cor1: $('vCor1')?.value || st.slots[0], cor2: $('vCor2')?.value || st.slots[1] };
+  return { nome: $('vNome').value.trim().toUpperCase(), nCores, cor1: $('vCor1')?.value || st.slots[0], cor2: $('vCor2')?.value || st.slots[1], acabamento: $('vAcabamento')?.value || 'liso', textura: $('vTextura')?.value || 'diagonal' };
 }
 
 // 4.3.8: o canvas 3D muda-se para dentro do cartão do spinner (galeria) e volta
@@ -179,7 +179,7 @@ async function atualizarPreview(m) {
   try {
     const pers = lerPersonalizacao(m);
     const font = await carregarFonte(m.produto.fontePreview || 'Lilita One');
-    const res = m.preview({ W, font }, pers?.nome || '');
+    const res = m.preview({ W, font }, pers?.nome || '', { acabamento: pers?.acabamento, textura: pers?.textura });
     st.res = res;
     // cores do cartão: Cor 1 = corpo (disco+letras), Cor 2 = cubo central (1 cor = tudo na Cor 1);
     // slots temporários só para mostrar(), sem mexer nas cores guardadas
@@ -209,6 +209,8 @@ async function mostrarProduto(m, salvo = {}) {
       <label>N.º de cores <select id="vNCores"><option value="1" ${nCoresIni === 1 ? 'selected' : ''}>1 cor — ${euro(+precosM.umaCor || 0)}</option><option value="2" ${nCoresIni === 2 ? 'selected' : ''}>2 cores — ${euro(+precosM.duasCores || 0)}</option></select></label>
       <div class="persCores"><label>${P.preview3d ? 'Cor 1 · corpo' : 'Cor 1'} <select id="vCor1">${opcoesCor(cor1Ini)}</select></label>
       <label>${P.preview3d ? 'Cor 2 · centro' : 'Cor 2'} <select id="vCor2" ${nCoresIni === 1 ? 'disabled' : ''}>${opcoesCor(cor2Ini)}</select></label></div>
+      ${P.textura ? `<div class="persCores"><label>Acabamento <select id="vAcabamento"><option value="liso">Liso</option><option value="texturado">Texturado (+0,50 €)</option></select></label>
+      <label>Textura <select id="vTextura" disabled>${[['diagonal','Diagonal'],['diamante','Diamante'],['pontos','Pontos'],['ondas','Ondas'],['hexagonos','Hexágonos']].map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label></div>` : ''}
       ${P.preview3d ? '<div id="vAvisos" class="avisos" hidden></div>' : ''}
     </div>` : '';
   const galeria = P.preview3d
@@ -237,6 +239,8 @@ async function mostrarProduto(m, salvo = {}) {
     $('vNCores').onchange = () => { $('vCor2').disabled = +$('vNCores').value < 2; atualizarPreco(); if (P.preview3d) agendarPreview(m); };
     $('vCor1').onchange = () => { atualizarPreco(); if (P.preview3d) agendarPreview(m); };
     $('vCor2').onchange = () => { atualizarPreco(); if (P.preview3d) agendarPreview(m); };
+    if ($('vAcabamento')) $('vAcabamento').onchange = () => { $('vTextura').disabled = $('vAcabamento').value !== 'texturado'; atualizarPreco(); if (P.preview3d) agendarPreview(m); };
+    if ($('vTextura')) $('vTextura').onchange = () => { atualizarPreco(); if (P.preview3d) agendarPreview(m); };
   }
   $('secProduto').innerHTML = `<label>Artigo</label><div class="desc"><b>${esc(P.titulo)}</b> — ${esc(P.subtitulo || '')}</div><ul>${P.inclui.map(t => `<li>${esc(t)}</li>`).join('')}</ul>${P.credito ? `<p class="credito">${esc(P.credito)}</p>` : ''}`;
   imagemDataURL(P.miniatura).catch(() => { }); imagemDataURL(P.imagemPDF).catch(() => { });
@@ -647,7 +651,7 @@ function coresUsadas() {
 function orcamento() {
   if (!st.precos || !st.modelo) return null;
   const m = st.modelo;
-  if (m.produto) { const pers = lerPersonalizacao(m); return calcular(st.precos.cfg, { modeloId: m.id, modeloNome: m.nome, itens: [{ nome: pers?.nome ? `${m.produto.titulo} «${pers.nome}»` : m.produto.titulo, letras: 0 }], cores: pers ? pers.nCores : 1, qtd: $('qtd').value, precoManual: $('precoManual').value, produto: true, precoPorCores: !!m.produto.precoPorCores }); }
+  if (m.produto) { const pers = lerPersonalizacao(m); return calcular(st.precos.cfg, { modeloId: m.id, modeloNome: m.nome, itens: [{ nome: pers?.nome ? `${m.produto.titulo} «${pers.nome}»` : m.produto.titulo, letras: 0 }], cores: pers ? pers.nCores : 1, qtd: $('qtd').value, precoManual: $('precoManual').value, produto: true, precoPorCores: !!m.produto.precoPorCores, textura: pers?.acabamento === 'texturado' ? ({ diagonal: 'Diagonal', diamante: 'Diamante', pontos: 'Pontos', ondas: 'Ondas', hexagonos: 'Hexágonos' }[pers.textura] || pers.textura) : null }); }
   const itens = m.semTexto ? [{ nome: m.nome, letras: 0 }] : nomes().map(n => ({ nome: n, letras: m.linhasJuntas ? 0 : n.replace(/\s/g, '').length }));
   if (!itens.length) return null;
   return calcular(st.precos.cfg, { modeloId: m.id, modeloNome: m.nome, itens, cores: coresUsadas().n, qtd: $('qtd').value, precoManual: $('precoManual').value, textura: st.params?.acabamento === 'texturado' ? ({ diagonal: 'Diagonal', diamante: 'Diamante', pontos: 'Pontos', ondas: 'Ondas', hexagonos: 'Hexágonos' }[st.params.textura] || st.params.textura) : null });
@@ -674,7 +678,7 @@ function textoPropostaProduto() {
   if (P.personalizavel) {
     const pers = lerPersonalizacao(m) || { nome: '', nCores: 1, cor1: st.slots[0], cor2: st.slots[1] };
     const cores = [fil(pers.cor1), ...(pers.nCores >= 2 ? [fil(pers.cor2)] : [])].map(f => nomeCurto(f.nome)).join(' + ');
-    const L = ['Olá! 😊 Aqui fica a proposta do teu spinner:', '', `🌀 Artigo: ${P.titulo} — ${P.subtitulo}`, `✏️ Nome/palavra: ${pers.nome || '(a escolher)'}`, `🎨 Cores: ${cores} (${pers.nCores} ${pers.nCores === 1 ? 'cor' : 'cores'})`];
+    const L = ['Olá! 😊 Aqui fica a proposta do teu spinner:', '', `🌀 Artigo: ${P.titulo} — ${P.subtitulo}`, `✏️ Nome/palavra: ${pers.nome || '(a escolher)'}`, `🎨 Cores: ${cores} (${pers.nCores} ${pers.nCores === 1 ? 'cor' : 'cores'})`, ...(acabamentoTexto(pers) ? [`✨ Acabamento: ${acabamentoTexto(pers)}`] : [])];
     if (o && !o.aCombinar) { L.push(`🔢 Quantidade: ${o.unidades}`); L.push(`💶 Total: ${euro(o.total)}` + (o.unidades > 1 ? ` (${o.unidades} × ${euro(o.linhas[0].unit)})` : '')); }
     else L.push(`🔢 Quantidade: ${o ? o.unidades : 1}`, '💶 Preço: a combinar');
     if (P.credito) L.push('', P.credito);
@@ -1068,7 +1072,7 @@ async function adicionarProduto(m) {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), produto: true,
     modeloId: m.id, modeloNome: m.nome, titulo: pers?.nome ? `${P.titulo} «${pers.nome}»` : P.titulo, inclui: P.inclui.slice(), incluiCurto: (P.incluiCurto || P.inclui).slice(), nomes: pers?.nome ? [pers.nome] : [], texto: pers?.nome || '', fonte: null,
     fonteProduto: P.fontePreview || null, emoji: P.emoji || '🖼️', resumoCurto: P.resumoCurto || (m.id === 'litofano' ? 'com base Nelson 3D e vela LED' : ''), credito: P.credito || '',
-    params: {}, nCores: pers ? pers.nCores : 0, slots: pers ? [pers.cor1, pers.cor2].slice(0, pers.nCores) : [], partSlots: pers ? { corpo: 1, cubo: pers.nCores >= 2 ? 2 : 1 } : {}, cores,
+    params: pers ? { acabamento: pers.acabamento, textura: pers.textura } : {}, acabamento: pers ? acabamentoTexto(pers) : '', nCores: pers ? pers.nCores : 0, slots: pers ? [pers.cor1, pers.cor2].slice(0, pers.nCores) : [], partSlots: pers ? { corpo: 1, cubo: pers.nCores >= 2 ? 2 : 1 } : {}, cores,
     qtd: o.qtd, linhas: o.linhas.map(l => ({ nome: l.nome, unit: l.unit, detalhe: l.detalhe })),
     medidas: (P.medidas || []).slice(), thumb, imagem: null, criado: new Date().toISOString(),
   };

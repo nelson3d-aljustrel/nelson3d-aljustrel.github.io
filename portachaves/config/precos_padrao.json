@@ -36,6 +36,7 @@
       "nome": "Spinner com o teu nome",
       "umaCor": 5.9,
       "duasCores": 12.9,
+      "extraTextura": 0.5,
       "manual": false
     },
     "contorno": {
