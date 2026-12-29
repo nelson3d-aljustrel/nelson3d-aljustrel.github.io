@@ -4,9 +4,9 @@ import { letraChanfrada } from '../core/junta.js';
 
 export default {
   id: 'contorno',
-  versao: '3.1.2',
+  versao: '3.2.0',
   nome: 'Nome com base de contorno',
-  descricao: 'Base que contorna o tipo de letra, com o nome em relevo por cima. Ideal para 2 cores.',
+  descricao: 'Base que contorna o tipo de letra, com o nome em relevo por cima. Ideal para 2 cores. Estilo «Contorno grosso»: contorno largo boleado, letras grossas em relevo e aba da argola integrada (fica melhor com fonte grossa e redonda, ex.: Baloo 2 ou Fredoka).',
   maiusculas: false,
   minChars: 1, maxChars: 24,
   fontePadrao: 'Lobster',
@@ -17,6 +17,7 @@ export default {
     { id: 'letrasBase', nome: 'Base das letras (modo 2 tons)', slot: 2 },
   ],
   parametros: [
+    { id: 'estilo', nome: 'Estilo', tipo: 'escolha', cliente: true, opcoes: [['classico', 'Clássico'], ['grosso', 'Contorno grosso (letras em relevo)']], valor: 'classico' },
     { id: 'altura', nome: 'Altura total das letras (fixa, igual para qualquer nome)', unidade: 'mm', min: 8, max: 40, passo: 0.1, valor: 16 },
     { id: 'bico', nome: 'Ajustar letras ao bico 0.4 (traços ≥ 1,2 mm, furos ≥ 1 mm)', tipo: 'bool', valor: true },
     { id: 'contorno', nome: 'Largura do contorno', unidade: 'mm', min: 1, max: 6, passo: 0.1, valor: 2.7 },
@@ -34,6 +35,12 @@ export default {
     texto = (texto || '').replace(/\s+/g, ' ').trim();
     if (!texto) throw new Error('Escreve um nome.');
     ctx._furo = null;
+    const grosso = p.estilo === 'grosso';
+    if (grosso) {
+      // Estilo referência: contorno grosso boleado, letras grossas em relevo, 2 cores com 1 mudança (letra inteira).
+      p = { ...p, altura: Math.max(p.altura, 18), contorno: Math.max(p.contorno, 3.6), relevo: Math.max(p.relevo, 1.92), modoCor: 'inteira' };
+      avisos.push('Estilo contorno grosso: fica melhor com fonte grossa e redonda (Baloo 2, Fredoka, Lilita One).');
+    }
     // v3.0: tamanho fixo e legível. Só maiúsculas → as maiúsculas medem «altura» (13 mm, escala fixa da fonte).
     // Com minúsculas (ex.: «Maël») → o corpo das minúsculas (altura do «x») mede «alturaMin» (antes o «Maël» saía minúsculo,
     // porque só a maiúscula M media 12 mm e as minúsculas ficavam com ~6 mm).
@@ -64,23 +71,32 @@ export default {
       base = base.add(ponte.intersect(base.offset(3).hull())).add(base);
     }
     if (p.argola !== 'nao') {
-      const b = base.bounds(); const { Re, re } = NOME.argola;   // argola fixa Ø7,3 / furo Ø3,95
+      const b = base.bounds();
       const esq = p.argola === 'esq';
       const xe = esq ? b.min[0] : b.max[0];
       // altura do centro: meio da base junto ao lado da argola
       const faixa = W.CrossSection.square([3, b.max[1] - b.min[1] + 2]).translate([esq ? xe : xe - 3, b.min[1] - 1]);
       const fb = base.intersect(faixa).bounds();
       const cy = isFinite(fb.min[1]) ? (fb.min[1] + fb.max[1]) / 2 : (b.min[1] + b.max[1]) / 2;
-      let cx = esq ? xe - Re + 1.6 : xe + Re - 1.6;
-      const nBase = base.decompose().length;
-      for (let k = 0; k < 30; k++) { // aproxima a argola até ficar bem agarrada à base (≥ 1.6 mm)
-        const t = base.add(W.CrossSection.circle(Re, 64).translate([cx, cy]));
-        const ov = base.intersect(W.CrossSection.circle(Re, 64).translate([cx, cy])).area();
-        if (t.decompose().length <= nBase && ov > Re * 2.5) break;
-        cx += esq ? 0.4 : -0.4;
+      if (grosso) {
+        // Aba integrada boleada: furo Ø3,3 com centro a 2,79 mm da borda exterior (parede 1,14 mm, regra Nelson).
+        const re = 3.3 / 2, Re = 2.79;
+        const cx = esq ? xe - 1.0 : xe + 1.0;
+        base = base.add(W.CrossSection.circle(Re, 64).translate([cx, cy])).subtract(W.CrossSection.circle(re, 48).translate([cx, cy]));
+        ctx._furo = W.CrossSection.circle(re + 0.5, 48).translate([cx, cy]);
+      } else {
+        const { Re, re } = NOME.argola;   // argola fixa Ø7,3 / furo Ø3,95
+        let cx = esq ? xe - Re + 1.6 : xe + Re - 1.6;
+        const nBase = base.decompose().length;
+        for (let k = 0; k < 30; k++) { // aproxima a argola até ficar bem agarrada à base (≥ 1.6 mm)
+          const t = base.add(W.CrossSection.circle(Re, 64).translate([cx, cy]));
+          const ov = base.intersect(W.CrossSection.circle(Re, 64).translate([cx, cy])).area();
+          if (t.decompose().length <= nBase && ov > Re * 2.5) break;
+          cx += esq ? 0.4 : -0.4;
+        }
+        base = base.add(W.CrossSection.circle(Re, 64).translate([cx, cy])).subtract(W.CrossSection.circle(re, 48).translate([cx, cy]));
+        ctx._furo = W.CrossSection.circle(re + 0.5, 48).translate([cx, cy]);
       }
-      base = base.add(W.CrossSection.circle(Re, 64).translate([cx, cy])).subtract(W.CrossSection.circle(re, 48).translate([cx, cy]));
-      ctx._furo = W.CrossSection.circle(re + 0.5, 48).translate([cx, cy]);
     }
     if (p.furos !== false) {
       // buracos das letras (O, A, B, e, a…) = interior fechado do texto menos o próprio texto
@@ -110,7 +126,7 @@ export default {
     return {
       pieces: [{ nome: texto, partes: { base: baseM, letras, letrasBase }, junta: null }],
       info: { 'Altura das letras': (txt.bounds().max[1] - txt.bounds().min[1]).toFixed(2) + ' mm', 'Base': `${p.base.toFixed(1)} mm`, 'Relevo': `${p.relevo.toFixed(1)} mm`, 'Contorno': `${p.contorno.toFixed(1)} mm` },
-      avisos, texto, zCor: p.modoCor === 'topo' ? p.base + p.relevo - Math.min(p.topoAlt, p.base + p.relevo - 1) : undefined,
+      avisos, texto, zCor: p.modoCor === 'topo' ? p.base + p.relevo - Math.min(p.topoAlt, p.base + p.relevo - 1) : p.base,
     };
   },
 };

@@ -309,8 +309,8 @@ function desenharAcabamento() {
     box.appendChild(d);
   }
 }
-const acabamentoTexto = (params) => !params?.acabamento ? '' :
-  params.acabamento === 'texturado' ? `Texturado — ${{ diagonal: 'Diagonal', diamante: 'Diamante', pontos: 'Pontos', ondas: 'Ondas', hexagonos: 'Hexágonos' }[params.textura] || params.textura || ''}` : 'Liso';
+const acabamentoTexto = (params) => [params?.estilo === 'grosso' ? 'Contorno grosso' : '',
+  !params?.acabamento ? '' : params.acabamento === 'texturado' ? `Texturado — ${{ diagonal: 'Diagonal', diamante: 'Diamante', pontos: 'Pontos', ondas: 'Ondas', hexagonos: 'Hexágonos' }[params.textura] || params.textura || ''}` : 'Liso'].filter(Boolean).join(' · ');
 
 // 1.2.3: repõe a cor de cada parte como vem no modelo (ex.: letras Cor 1, base/elos/argola Cor 2)
 function corPorOmissao() {
