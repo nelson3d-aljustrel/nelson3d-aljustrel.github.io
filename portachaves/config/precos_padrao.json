@@ -112,6 +112,14 @@
       "umaCor": 9.9,
       "duasCores": 9.9,
       "manual": false
+    },
+    "porta_canetas_busto": {
+      "nome": "Porta-canetas de busto",
+      "umaCor": 9.9,
+      "duasCores": 11.9,
+      "semNome": 9.9,
+      "comNome": 11.9,
+      "manual": false
     }
   },
   "extraCores34": 1,

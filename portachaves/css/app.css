@@ -455,3 +455,5 @@ body[data-area="prontos"] #secPersonalizaveis,body[data-area="inicio"] #secPerso
 @media (max-width:700px){.vitrine .galeria .preview3d{min-height:300px}}
 
 .notaDestacada{background:#fff3d6;border:2px solid #fca311;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:700;color:#7a4a00;line-height:1.35}
+
+.vistasPreview{display:flex;gap:8px;margin-top:8px}.vistasPreview button{flex:1;padding:8px;border-radius:10px;border:1px solid #d8c9a8;background:#fff8ea;font-weight:700;cursor:pointer}

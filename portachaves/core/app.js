@@ -165,17 +165,19 @@ async function imagemDataURL(src) {
 // 4.3.7: personalização de artigo-produto (spinner): nome/palavra + 1/2 cores, lida do cartão
 // 4.3.13: Marco N2 junta versão (porta-chaves/íman), nome opcional e cores fixas preto/branco
 const versaoNomeDe = (m, versao) => (m?.produto?.versoes || []).find(([v]) => v === versao)?.[1] || versao || '';
+const categoriaDe = (m, versao) => (m?.produto?.categorias || []).find(c => c.versoes.some(([v]) => v === versao)) || null;
 function lerPersonalizacao(m) {
   const P = m?.produto;
   if (!P?.personalizavel || !$('vNome')) return null;
   const bruto = $('vNome').value.trim();
   const bruto2 = $('vNome2')?.value.trim() || '';
-  const fixas = P.coresFixas || null;
+  const versaoSel = $('vVersao')?.value || P.versoes?.[0]?.[0] || '';
+  const fixas = (P.coresDe ? P.coresDe(versaoSel) : P.coresFixas) || null;
   const nCores = fixas ? fixas.length : (P.soDuasCores ? 2 : Math.min(2, Math.max(1, +($('vNCores')?.value || 1))));
   return { nome: P.nomeMaiusculas === false ? bruto : bruto.toUpperCase(), nome2: P.nomeMaiusculas === false ? bruto2 : bruto2.toUpperCase(), nCores,
     cor1: fixas ? fixas[0].id : ($('vCor1')?.value || st.slots[0]),
     cor2: fixas ? (fixas[1]?.id || fixas[0].id) : ($('vCor2')?.value || st.slots[1]),
-    versao: $('vVersao')?.value || P.versoes?.[0]?.[0] || '',
+    versao: versaoSel, categoria: categoriaDe(m, versaoSel)?.id || '', categoriaNome: categoriaDe(m, versaoSel)?.nome || '', variante: versaoSel, varianteNome: versaoNomeDe(m, versaoSel),
     acabamento: $('vAcabamento')?.value || 'liso', textura: $('vTextura')?.value || 'diagonal' };
 }
 
@@ -193,7 +195,7 @@ async function atualizarPreview(m) {
   try {
     const pers = lerPersonalizacao(m);
     const font = await carregarFonte(m.produto.fontePreview || 'Lilita One');
-    const res = m.preview({ W, font }, pers?.nome || '', { acabamento: pers?.acabamento, textura: pers?.textura, versao: pers?.versao, nome: pers?.nome, nome2: pers?.nome2 });
+    const res = m.preview({ W, font }, pers?.nome || '', { acabamento: pers?.acabamento, textura: pers?.textura, versao: pers?.versao, categoria: pers?.categoria, variante: pers?.variante, nome: pers?.nome, nome2: pers?.nome2 });
     st.res = res;
     // cores do cartão: Cor 1 = corpo (disco+letras), Cor 2 = cubo central (1 cor = tudo na Cor 1);
     // slots temporários só para mostrar(), sem mexer nas cores guardadas
@@ -201,6 +203,7 @@ async function atualizarPreview(m) {
     st.slots = [pers.cor1, pers.cor2, ...slotsAntes.slice(2)];
     // 4.3.10: ids reais das partes; 4.3.13: previewPartSlots do produto (Marco: preto/branco)
     st.partSlots = m.produto.previewPartSlots || { corpo: 1, cubo: pers.nCores >= 2 ? 2 : 1 };
+    st.coresPartes = res.coresPartes || null;
     mostrar(res);
     if (m.produto.vistaPreview) vista(m.produto.vistaPreview); // Marco N2: montado, de frente
     st.slots = slotsAntes;
@@ -222,12 +225,16 @@ async function mostrarProduto(m, salvo = {}) {
   const cor2Ini = doPedido && st.slots[1] ? st.slots[1] : (st.filamentos.some(f => f.id === 'amarelo') ? 'amarelo' : st.slots[1]);
   const paramsIni = doPedido ? ((salvo.paramsPorModelo || {})[m.id] || {}) : {};
   const versaoIni = paramsIni.versao || P.versoes?.[0]?.[0] || '';
+  const catIni = categoriaDe(m, versaoIni) || P.categorias?.[0];
+  const versoesHtml = P.categorias
+    ? `<label>Categoria <select id="vCategoria">${P.categorias.map(c => `<option value="${c.id}" ${catIni && c.id === catIni.id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label><label>${esc(P.versaoRotulo || 'Variante')} <select id="vVersao">${(catIni?.versoes || []).map(([v, t]) => `<option value="${v}" ${v === versaoIni ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`
+    : (P.versoes ? `<label>Versão <select id="vVersao">${P.versoes.map(([v, t]) => `<option value="${v}" ${v === versaoIni ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : '');
   const persHtml = P.personalizavel ? `<div class="pers">
       ${P.notaDestacada ? `<div class="notaDestacada">${esc(P.notaDestacada)}</div>` : ''}
-      ${P.versoes ? `<label>Versão <select id="vVersao">${P.versoes.map(([v, t]) => `<option value="${v}" ${v === versaoIni ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : ''}
+      ${versoesHtml}
       <label>${esc(P.nomeRotulo || 'Nome ou palavra')} <input id="vNome" type="text" maxlength="${P.nomeMax || 20}" placeholder="${esc(P.nomePlaceholder || 'Ex.: MARTINA')}" autocomplete="off" value="${esc(nomeIni)}"></label>
       ${P.duasPalavras ? `<label>${esc(P.nome2Rotulo || 'Segunda palavra')} <input id="vNome2" type="text" maxlength="${P.nomeMax || 20}" placeholder="${esc(P.nome2Placeholder || '')}" autocomplete="off" value=""></label>` : ''}
-      ${P.coresFixas ? `<div class="desc">Cores: ${P.coresFixas.map(c => esc(c.nome)).join(' e ')} (como o marco verdadeiro)</div>` : `${P.soDuasCores ? '' : `<label>N.º de cores <select id="vNCores"><option value="1" ${nCoresIni === 1 ? 'selected' : ''}>1 cor — ${euro(+precosM.umaCor || 0)}</option><option value="2" ${nCoresIni === 2 ? 'selected' : ''}>2 cores — ${euro(+precosM.duasCores || 0)}</option></select></label>`}
+      ${(P.coresFixas || P.coresDe) ? `<div class="desc" id="vCoresDesc">Cores: ${esc(P.coresTextoDe ? P.coresTextoDe(versaoIni) : P.coresFixas.map(c => c.nome).join(' e ') + ' (como o marco verdadeiro)')}</div>` : `${P.soDuasCores ? '' : `<label>N.º de cores <select id="vNCores"><option value="1" ${nCoresIni === 1 ? 'selected' : ''}>1 cor — ${euro(+precosM.umaCor || 0)}</option><option value="2" ${nCoresIni === 2 ? 'selected' : ''}>2 cores — ${euro(+precosM.duasCores || 0)}</option></select></label>`}
       <div class="persCores"><label>${esc(P.coresRotulos?.[0] || (P.preview3d ? 'Cor 1 · corpo' : 'Cor 1'))} <select id="vCor1">${opcoesCor(cor1Ini)}</select></label>
       <label>${esc(P.coresRotulos?.[1] || (P.preview3d ? 'Cor 2 · centro' : 'Cor 2'))} <select id="vCor2" ${!P.soDuasCores && nCoresIni === 1 ? 'disabled' : ''}>${opcoesCor(cor2Ini)}</select></label></div>`}
       ${P.textura ? `<div class="persCores"><label>Acabamento <select id="vAcabamento"><option value="liso">Liso</option><option value="texturado">Texturado (+0,50 €)</option></select></label>
@@ -235,7 +242,7 @@ async function mostrarProduto(m, salvo = {}) {
       ${P.preview3d ? '<div id="vAvisos" class="avisos" hidden></div>' : ''}
     </div>` : '';
   const galeria = P.preview3d
-    ? `<div class="preview3d" id="vPreview"></div><p class="previewNota">${esc(P.previewNota || 'Pré-visualização 3D — escreve o nome, escolhe as cores e roda com o dedo/rato para veres o teu spinner.')}</p>`
+    ? `<div class="preview3d" id="vPreview"></div>${P.vistasPreview ? `<div class="vistasPreview">${P.vistasPreview.map(([v, t]) => `<button type="button" data-vista="${v}">${esc(t)}</button>`).join('')}</div>` : ''}<p class="previewNota">${esc(P.previewNota || 'Pré-visualização 3D — escreve o nome, escolhe as cores e roda com o dedo/rato para veres o teu spinner.')}</p>`
     : `<img class="grande" src="${P.imagens[0].src}" alt="${esc(P.imagens[0].alt)}">
       <div class="mini">${P.imagens.map((im, i) => `<img src="${im.src}" alt="${esc(im.alt)}" title="${esc(im.alt)}" data-i="${i}" class="${i ? '' : 'sel'}">`).join('')}</div>`;
   reporCanvas(); // 4.4.2: o canvas sai da vitrine antes do innerHTML o destruir (spinner→Marco)
@@ -263,7 +270,9 @@ async function mostrarProduto(m, salvo = {}) {
     if (paramsIni.textura && $('vTextura')) $('vTextura').value = paramsIni.textura;
     $('vNome').oninput = () => { const v=$('vNome'); if (P.nomeMaiusculas !== false) { const u=v.value.toUpperCase(); if (v.value!==u) { const c=v.selectionStart; v.value=u; try{v.setSelectionRange(c,c);}catch(e){} } } atualizarPreco(); if (P.preview3d) agendarPreview(m); };
     if ($('vNome2')) $('vNome2').oninput = () => { const v=$('vNome2'); const u=v.value.toUpperCase(); if (v.value!==u) { const c=v.selectionStart; v.value=u; try{v.setSelectionRange(c,c);}catch(e){} } atualizarPreco(); if (P.preview3d) agendarPreview(m); };
-    if ($('vVersao')) $('vVersao').onchange = () => { atualizarPreco(); if (P.preview3d) agendarPreview(m); };
+    if ($('vVersao')) $('vVersao').onchange = () => { const d = $('vCoresDesc'); if (d && P.coresTextoDe) d.textContent = 'Cores: ' + P.coresTextoDe($('vVersao').value); atualizarPreco(); if (P.preview3d) agendarPreview(m); };
+    if ($('vCategoria')) $('vCategoria').onchange = () => { const c = P.categorias.find(x => x.id === $('vCategoria').value); $('vVersao').innerHTML = c.versoes.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); $('vVersao').onchange(); };
+    v.querySelectorAll('[data-vista]').forEach(b => b.onclick = () => vista(b.dataset.vista));
     if ($('vNCores')) $('vNCores').onchange = () => { $('vCor2').disabled = +$('vNCores').value < 2; atualizarPreco(); if (P.preview3d) agendarPreview(m); };
     if ($('vCor1')) $('vCor1').onchange = () => { atualizarPreco(); if (P.preview3d) agendarPreview(m); };
     if ($('vCor2')) $('vCor2').onchange = () => { atualizarPreco(); if (P.preview3d) agendarPreview(m); };
@@ -535,7 +544,7 @@ function mostrar(res) {
       const inner = new THREE.Group(); inner.position.set(-pc.junta.pivo[0], -pc.junta.pivo[1], -pc.junta.pivo[2]);
       pv.add(inner); parent.add(pv); pivots.push(pv); holder = inner;
     } else { const inner = new THREE.Group(); parent.add(inner); holder = inner; }
-    for (const k in pc.partes) { const m = pc.partes[k]; if (!m) continue; const mesh = new THREE.Mesh(geo(m), material(fil(st.slots[(st.partSlots[k] || 1) - 1]))); mesh.userData.parte = k; holder.add(mesh); }
+    for (const k in pc.partes) { const m = pc.partes[k]; if (!m) continue; const hex = res.coresPartes?.[k]; const mesh = new THREE.Mesh(geo(m), material(hex ? { cor: hex } : fil(st.slots[(st.partSlots[k] || 1) - 1]))); mesh.userData.parte = k; mesh.userData.corHex = hex || null; holder.add(mesh); }
     parent = holder;
   });
   mostrarLimpeza();
@@ -549,7 +558,7 @@ function mostrar(res) {
   vista(ultimaVista);
   agendarEnquadramento(ultimaVista);
 }
-function recolorir() { atualizarPreco(); if (!grupo) return; mostrarLimpeza(); grupo.traverse(o => { if (o.isMesh) { o.material.dispose(); o.material = material(fil(st.slots[(st.partSlots[o.userData.parte] || 1) - 1])); } }); }
+function recolorir() { atualizarPreco(); if (!grupo) return; mostrarLimpeza(); grupo.traverse(o => { if (o.isMesh) { o.material.dispose(); o.material = material(o.userData.corHex ? { cor: o.userData.corHex } : fil(st.slots[(st.partSlots[o.userData.parte] || 1) - 1])); } }); }
 function animar() {
   const on = $('animar').checked; const t = (performance.now() - t0) / 1000;
   for (const pv of pivots) { const ax = pv.userData.eixo; const amp = (ax.x || ax.y) ? 0.9 : 0.32;
@@ -579,7 +588,7 @@ function enquadrar(cam, tipo, aspect = cam.aspect) {
   if (!caixa) caixa = new THREE.Box3(new THREE.Vector3(-s[0] / 2, -s[1] / 2, 0), new THREE.Vector3(s[0] / 2, s[1] / 2, s[2]));
   const centro = caixa.getCenter(new THREE.Vector3());
   const asp = (isFinite(aspect) && aspect > 0) ? aspect : 1;
-  const dir = new THREE.Vector3(...(tipo === 'frente' ? [0, -1, 0.25] : tipo === 'topo' ? [0, -0.02, 1] : [-0.25, -0.75, 0.62])).normalize();
+  const dir = new THREE.Vector3(...(tipo === 'frente' ? [0, -1, 0.25] : tipo === 'tras' ? [0, 1, 0.25] : tipo === 'topo' ? [0, -0.02, 1] : [-0.25, -0.75, 0.62])).normalize();
   const upRef = tipo === 'topo' ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
   const direita = new THREE.Vector3().crossVectors(upRef, dir).normalize();
   const cima = new THREE.Vector3().crossVectors(dir, direita).normalize();
@@ -724,8 +733,11 @@ function textoPropostaProduto() {
   const m = st.modelo; const P = m.produto; const o = orcamento();
   if (P.personalizavel && P.versoes) { // 4.3.13 Marco N2
     const pers = lerPersonalizacao(m) || { nome: '', versao: P.versoes[0][0] };
-    const L = ['Olá! 😊 Aqui fica a proposta do teu marco:', '', `${P.emoji || '🛣️'} Artigo: ${P.titulo} — ${P.subtitulo}`,
-      `🔑 Versão: ${versaoNomeDe(m, pers.versao)}`, `✏️ Nome na base: ${pers.nome ? `«${pers.nome}»` : 'sem nome'}`, '🎨 Cores: Preto e branco'];
+    const L = P.categorias
+      ? ['Olá! 😊 Aqui fica a proposta do teu porta-canetas:', '', `${P.emoji || '🖊️'} Artigo: ${P.titulo} — ${P.subtitulo}`,
+        `📂 Categoria: ${categoriaDe(m, pers.versao)?.nome || ''}`, `🔑 Variante: ${versaoNomeDe(m, pers.versao)}`, `✏️ Nome na base: ${pers.nome ? `«${pers.nome}»` : 'sem nome'}`, `🎨 Cores: ${P.coresTextoDe ? P.coresTextoDe(pers.versao) : ''}`]
+      : ['Olá! 😊 Aqui fica a proposta do teu marco:', '', `${P.emoji || '🛣️'} Artigo: ${P.titulo} — ${P.subtitulo}`,
+        `🔑 Versão: ${versaoNomeDe(m, pers.versao)}`, `✏️ Nome na base: ${pers.nome ? `«${pers.nome}»` : 'sem nome'}`, '🎨 Cores: Preto e branco'];
     if (o && !o.aCombinar) { L.push(`🔢 Quantidade: ${o.unidades}`); L.push(`💶 Total: ${euro(o.total)}` + (o.unidades > 1 ? ` (${o.unidades} × ${euro(o.linhas[0].unit)})` : '')); }
     else L.push(`🔢 Quantidade: ${o ? o.unidades : 1}`, '💶 Preço: a combinar');
     L.push('Feito por encomenda em Aljustrel, impresso em 3D em PLA.', 'Nelson Varela');
@@ -795,7 +807,8 @@ async function exportarPDFProduto({ baixar: descarregar = true } = {}) {
   if ($('pdfCliente').value) linha('Cliente:', $('pdfCliente').value);
   linha('Artigo:', m.nome); if (P.medidasTexto) linha('Medidas:', P.medidasTexto);
   if (P.personalizavel) { const pers = lerPersonalizacao(m); if (pers) {
-    if (P.versoes) { linha('Versão:', versaoNomeDe(m, pers.versao)); linha('Nome na base:', pers.nome ? `«${pers.nome}»` : 'sem nome'); linha('Cores:', 'Preto e branco'); }
+    if (P.categorias) { linha('Categoria:', categoriaDe(m, pers.versao)?.nome || ''); linha('Variante:', versaoNomeDe(m, pers.versao)); linha('Nome na base:', pers.nome ? `«${pers.nome}»` : 'sem nome'); linha('Cores:', P.coresTextoDe ? P.coresTextoDe(pers.versao) : ''); }
+    else if (P.versoes) { linha('Versão:', versaoNomeDe(m, pers.versao)); linha('Nome na base:', pers.nome ? `«${pers.nome}»` : 'sem nome'); linha('Cores:', 'Preto e branco'); }
     else { linha('Nome/palavra:', pers.nome || '(a escolher)'); linha('Cores:', [fil(pers.cor1), ...(pers.nCores >= 2 ? [fil(pers.cor2)] : [])].map(f => nomeCurto(f.nome)).join(' + ') + ` (${pers.nCores} ${pers.nCores === 1 ? 'cor' : 'cores'})`); }
   } }
   doc.setFont(undefined, 'bold'); doc.text('Inclui:', 14, y); doc.setFont(undefined, 'normal'); for (const t of P.inclui) { doc.text('• ' + t, 52, y); y += 6.5; }
@@ -1130,7 +1143,9 @@ async function adicionarProduto(m) {
   let thumb = '';
   if (P.preview3d && st.res) { try { thumb = renderPNG(640, 400, 'branco', 'image/jpeg', P.vistaPreview || 'iso'); } catch (e) { console.warn('thumb preview', e); } }
   if (!thumb) { try { thumb = await imagemDataURL(P.miniatura); } catch (e) { console.warn('miniatura', e); } }
-  const cores = P.coresFixas
+  const cores = P.coresDe
+    ? P.coresDe(pers?.versao).map(c => ({ nome: c.nome, cor: c.cor, partes: c.partes || [] }))
+    : P.coresFixas
     ? P.coresFixas.map(c => { const f = fil(c.id); return { nome: nomeCurto(f.nome), cor: f.cor, partes: c.partes || [] }; })
     : (pers ? [fil(pers.cor1), ...(pers.nCores >= 2 ? [fil(pers.cor2)] : [])].map(f => ({ nome: nomeCurto(f.nome), cor: f.cor, partes: P.coresRotulos ? P.coresRotulos.map(r => r.split('·')[1]?.trim() || r) : ['spinner'] })) : []);
   const versaoNome = versaoNomeDe(m, pers?.versao);
@@ -1138,14 +1153,14 @@ async function adicionarProduto(m) {
     ? `${P.titulo} — ${versaoNome}${pers?.nome ? ` com nome «${pers.nome}»` : ' sem nome'}`
     : (P.duasPalavras && pers?.nome ? `${P.titulo} «${pers.nome} / ${pers.nome2}»` : (pers?.nome ? `${P.titulo} «${pers.nome}»` : P.titulo));
   const incluiCurtoPers = P.versoes
-    ? [versaoNome, pers?.nome ? `Nome «${pers.nome}» na base` : 'Sem nome', ...(P.incluiCurto || [])]
+    ? [...(pers?.categoriaNome ? [pers.categoriaNome] : []), versaoNome, pers?.nome ? `Nome «${pers.nome}» na base` : 'Sem nome', ...(P.incluiCurto || [])]
     : (P.incluiCurto || P.inclui).slice();
   const item = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), produto: true,
     modeloId: m.id, modeloNome: m.nome, titulo: tituloPers, inclui: P.inclui.slice(), incluiCurto: incluiCurtoPers, nomes: pers?.nome ? [pers.nome] : [], texto: pers?.nome || '', fonte: null,
-    versao: pers?.versao || '', versaoNome, nomePersonalizado: pers?.nome || '',
+    versao: pers?.versao || '', versaoNome, categoria: pers?.categoria || '', categoriaNome: pers?.categoriaNome || '', variante: pers?.variante || pers?.versao || '', varianteNome: versaoNome, nomePersonalizado: pers?.nome || '',
     fonteProduto: P.fontePreview || null, emoji: P.emoji || '🖼️', resumoCurto: P.resumoCurto || (m.id === 'litofano' ? 'com base Nelson 3D e vela LED' : ''), credito: P.credito || '',
-    params: pers ? { acabamento: pers.acabamento, textura: pers.textura, versao: pers.versao, nome: pers.nome, nome2: pers.nome2 || '' } : {}, acabamento: pers ? acabamentoTexto(pers) : '', nCores: pers ? pers.nCores : 0, slots: pers ? [pers.cor1, pers.cor2].slice(0, pers.nCores) : [], partSlots: (P.coresFixas || P.previewPartSlots) ? Object.fromEntries(m.partes.map(d => [d.id, d.slot])) : (pers ? { corpo: 1, cubo: pers.nCores >= 2 ? 2 : 1 } : {}), cores,
+    params: pers ? { acabamento: pers.acabamento, textura: pers.textura, versao: pers.versao, categoria: pers.categoria || '', variante: pers.variante || pers.versao, nome: pers.nome, nome2: pers.nome2 || '' } : {}, acabamento: pers ? acabamentoTexto(pers) : '', nCores: pers ? pers.nCores : 0, slots: pers ? [pers.cor1, pers.cor2].slice(0, pers.nCores) : [], partSlots: (P.coresFixas || P.coresDe || P.previewPartSlots) ? Object.fromEntries(m.partes.map(d => [d.id, d.slot])) : (pers ? { corpo: 1, cubo: pers.nCores >= 2 ? 2 : 1 } : {}), cores,
     qtd: o.qtd, linhas: o.linhas.map(l => ({ nome: l.nome, unit: l.unit, detalhe: l.detalhe })),
     medidas: (P.medidasPorVersao?.[pers?.versao] || P.medidas || []).slice(), thumb, imagem: null, criado: new Date().toISOString(),
   };
@@ -1295,7 +1310,7 @@ async function ficheirosEncomenda({ cliente, telefone = '', notas = '', stl = fa
     fich.push({ nome: `${base}.3mf`, dados: await build3MF(window.JSZip, itens3, { titulo: `${cliente} - ${it.nomes.join(', ') || it.versaoNome || 'Logotipo'} - ${m.nome}` }) });
     if (stl) rs.forEach(r => { for (const p of partesParaExportar({ partes: r.partesDef || m.partes }, r, it.partSlots, nomesC)) fich.push({ nome: `STL/${base}_${nomeFicheiro(r.texto || 'logo')}_${nomeFicheiro(p.nome)}.stl`, dados: buildSTL([p.manifold]) }); });
     linhasResumo.push(`${i + 1}. ${tituloItem(it)} — ${it.modeloNome}${it.fonte ? ` — letra ${it.fonte}` : ''}`,
-      ...(it.versao ? [`   Versão: ${it.versaoNome || it.versao} · Nome na base: ${it.nomePersonalizado ? `«${it.nomePersonalizado}»` : 'sem nome'}`] : []),
+      ...(it.categoriaNome ? [`   Categoria: ${it.categoriaNome} · Variante: ${it.varianteNome || it.versaoNome || it.versao} · Nome na base: ${it.nomePersonalizado ? `«${it.nomePersonalizado}»` : 'sem nome'}`] : it.versao ? [`   Versão: ${it.versaoNome || it.versao} · Nome na base: ${it.nomePersonalizado ? `«${it.nomePersonalizado}»` : 'sem nome'}`] : []),
       `   Cores: ${coresTexto(it.cores)}${(it.acabamento || acabamentoTexto(it.params)) ? ' · Acabamento: ' + (it.acabamento || acabamentoTexto(it.params)) : ''}`, `   Quantidade: ${unidadesItem(it)} × ${euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length)} = ${euro(valorItem(it))}`,
       ...(m.produto?.resumo || []).map(l => '   ' + l),
       `   Medidas: ${it.medidas ? it.medidas.join(' × ') + ' mm' : '—'}   Ficheiro: ${base}.3mf`, `   Imprimir: ${unidadesItem(it)} un.  [ ] impresso   [ ] entregue`, '');
@@ -1369,15 +1384,15 @@ function ligarCarrinho() {
 // ---------- 1.3.0: pedido online (versão cliente) e link de 1 clique ----------
 function pedidoAtual(extra = {}) {
   const m = st.modelo; const pers = lerPersonalizacao(m);
-  if (pers) return { v: 1, m: m.id, t: pers.nome, f: null, n: pers.nCores, s: [pers.cor1, pers.cor2].slice(0, pers.nCores), p: { versao: pers.versao, nome: pers.nome, acabamento: pers.acabamento, textura: pers.textura }, ps: {}, q: Math.max(1, parseInt($('qtd').value) || 1), ...extra };
+  if (pers) return { v: 1, m: m.id, t: pers.nome, f: null, n: pers.nCores, s: [pers.cor1, pers.cor2].slice(0, pers.nCores), p: { versao: pers.versao, categoria: pers.categoria || '', variante: pers.variante || pers.versao, nome: pers.nome, acabamento: pers.acabamento, textura: pers.textura }, ps: {}, q: Math.max(1, parseInt($('qtd').value) || 1), ...extra };
   return { v: 1, m: m.id, t: m.semTexto ? '' : $('texto').value, f: m.semFonte ? null : st.fonte, n: nCores(), s: st.slots.slice(0, nCores()), p: st.params, ps: st.partSlots, q: Math.max(1, parseInt($('qtd').value) || 1), ...extra };
 }
 function linkPedido(extra) { return ((st.loja && st.loja.linkPC) || 'http://127.0.0.1:8765/') + '?pedido=' + b64urlEnc(JSON.stringify(pedidoAtual(extra))); }
 function resumoPedido() {
   const m = st.modelo, o = orcamento();
   if (m.produto) { const pers = lerPersonalizacao(m); return {
-    'Artigo': m.nome, ...(m.produto.versoes ? { 'Versão': versaoNomeDe(m, pers?.versao), 'Nome na base': pers?.nome || 'sem nome' } : { 'Nome/palavra': pers?.nome || '—' }),
-    'Cores': pers ? [fil(pers.cor1), ...(pers.nCores >= 2 ? [fil(pers.cor2)] : [])].map(f => nomeCurto(f.nome)).join(' + ') : '—',
+    'Artigo': m.nome, ...(m.produto.categorias ? { 'Categoria': pers?.categoriaNome || '', 'Variante': versaoNomeDe(m, pers?.versao), 'Nome na base': pers?.nome || 'sem nome' } : m.produto.versoes ? { 'Versão': versaoNomeDe(m, pers?.versao), 'Nome na base': pers?.nome || 'sem nome' } : { 'Nome/palavra': pers?.nome || '—' }),
+    'Cores': m.produto.coresTextoDe && pers ? m.produto.coresTextoDe(pers.versao) : pers ? [fil(pers.cor1), ...(pers.nCores >= 2 ? [fil(pers.cor2)] : [])].map(f => nomeCurto(f.nome)).join(' + ') : '—',
     'Preço indicativo': o && !o.aCombinar ? `${euro(o.total)} (${o.unidades} un.)` : 'a combinar',
   }; }
   const c = coresUsadas(), s = st.res?.size;
@@ -1474,7 +1489,7 @@ const pcDoItem = (it) => it.pronto ? ({ m: it.modeloId, v: it.variante || '', q:
 async function payloadLoja(d) {
   const t = totaisLoja(); const itens = [];
   for (const it of carrinho) itens.push({ modeloId: it.modeloId, modeloNome: it.modeloNome, nomes: it.nomes, fonte: it.fonte, cores: it.cores, qtd: it.qtd, unidades: unidadesItem(it),
-    versao: it.versao || '', versaoNome: it.versaoNome || '', nomePersonalizado: it.nomePersonalizado || '', detalhe: it.linhas.map(l => l.detalhe).join('; '), precoUnit: Math.round(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length * 100) / 100, subtotal: Math.round(valorItem(it) * 100) / 100, medidas: it.medidas, acabamento: it.acabamento || acabamentoTexto(it.params), pc: pcDoItem(it), thumb: await reduzirThumb(it.thumb) });
+    versao: it.versao || '', versaoNome: it.versaoNome || '', categoria: it.categoria || '', categoriaNome: it.categoriaNome || '', variante: it.variante || it.versao || '', varianteNome: it.varianteNome || it.versaoNome || '', nomePersonalizado: it.nomePersonalizado || '', detalhe: it.linhas.map(l => l.detalhe).join('; '), precoUnit: Math.round(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length * 100) / 100, subtotal: Math.round(valorItem(it) * 100) / 100, medidas: it.medidas, acabamento: it.acabamento || acabamentoTexto(it.params), pc: pcDoItem(it), thumb: await reduzirThumb(it.thumb) });
   return { v: 2, origem: 'portachaves-online', versao: st.versao.versao, enviadoEm: new Date().toISOString(),
     cliente: { nome: d.nome, email: d.email, telemovel: d.tel },
     entrega: { id: d.entrega.id, nome: d.entrega.nome, portes: +d.entrega.portes || 0, ctt: !!d.entrega.ctt, morada: d.morada },
@@ -1802,7 +1817,7 @@ async function criarPastaEncomenda(P, msg) {
       `Cliente: ${cliente || '—'}`, est && est.data ? `Data da encomenda: ${fmtDataHora(est.data)}` : '', `Pasta criada em: ${new Date().toLocaleString('pt-PT')}`,
       `Estado: ${est ? est.estado : 'não confirmado (não consegui consultar o sistema de encomendas)'}${est && est.atualizado ? ' (atualizado em ' + fmtDataHora(est.atualizado) + ')' : ''}`,
       est && est.codigoCTT ? `Código CTT: ${est.codigoCTT}` : '', '',
-      ...carrinho.map((it, i) => it.pronto ? `${i + 1}. ${tituloItem(it)} — Porta-chaves pronto (já feito, sem 3MF)\n   ${descItem(it)}\n   Quantidade: ${unidadesItem(it)} × ${euro(it.linhas[0].unit)} = ${euro(valorItem(it))}${notaPar(it) ? ' (' + notaPar(it) + ')' : ''}\n   Separar: ${unidadesItem(it)} un.  [ ] separado   [ ] entregue\n` : ehProduto(it) ? `${i + 1}. ${tituloItem(it)} — ${it.modeloNome}\n${it.versao ? '   Versão: ' + (it.versaoNome || it.versao) + ' · Nome na base: ' + (it.nomePersonalizado ? '«' + it.nomePersonalizado + '»' : 'sem nome') + '\n' : (it.nomes?.length ? '   Nome/palavra: ' + it.nomes.join(', ') + '\n' : '')}${it.cores?.length ? '   Cores: ' + coresTexto(it.cores) + '\n' : ''}   Quantidade: ${unidadesItem(it)} × ${euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length)} = ${euro(valorItem(it))}\n   Imprimir: ${unidadesItem(it)} un.  [ ] impresso   [ ] entregue\n` : `${i + 1}. ${tituloItem(it)} — ${it.modeloNome}${it.fonte ? ' — letra ' + it.fonte : ''}\n   Cores: ${coresTexto(it.cores)}\n   Quantidade: ${unidadesItem(it)} × ${euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length)} = ${euro(valorItem(it))}\n   Medidas: ${it.medidas && it.medidas.length ? it.medidas.join(' × ') + ' mm' : '—'}\n   Ficheiro: ${nomes3[i] || '—'}\n   Imprimir: ${unidadesItem(it)} un.  [ ] impresso   [ ] entregue\n`),
+      ...carrinho.map((it, i) => it.pronto ? `${i + 1}. ${tituloItem(it)} — Porta-chaves pronto (já feito, sem 3MF)\n   ${descItem(it)}\n   Quantidade: ${unidadesItem(it)} × ${euro(it.linhas[0].unit)} = ${euro(valorItem(it))}${notaPar(it) ? ' (' + notaPar(it) + ')' : ''}\n   Separar: ${unidadesItem(it)} un.  [ ] separado   [ ] entregue\n` : ehProduto(it) ? `${i + 1}. ${tituloItem(it)} — ${it.modeloNome}\n${it.categoriaNome ? '   Categoria: ' + it.categoriaNome + ' · Variante: ' + (it.varianteNome || it.versaoNome || it.versao) + ' · Nome na base: ' + (it.nomePersonalizado ? '«' + it.nomePersonalizado + '»' : 'sem nome') + '\n' : it.versao ? '   Versão: ' + (it.versaoNome || it.versao) + ' · Nome na base: ' + (it.nomePersonalizado ? '«' + it.nomePersonalizado + '»' : 'sem nome') + '\n' : (it.nomes?.length ? '   Nome/palavra: ' + it.nomes.join(', ') + '\n' : '')}${it.cores?.length ? '   Cores: ' + coresTexto(it.cores) + '\n' : ''}   Quantidade: ${unidadesItem(it)} × ${euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length)} = ${euro(valorItem(it))}\n   Imprimir: ${unidadesItem(it)} un.  [ ] impresso   [ ] entregue\n` : `${i + 1}. ${tituloItem(it)} — ${it.modeloNome}${it.fonte ? ' — letra ' + it.fonte : ''}\n   Cores: ${coresTexto(it.cores)}\n   Quantidade: ${unidadesItem(it)} × ${euro(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length)} = ${euro(valorItem(it))}\n   Medidas: ${it.medidas && it.medidas.length ? it.medidas.join(' × ') + ' mm' : '—'}\n   Ficheiro: ${nomes3[i] || '—'}\n   Imprimir: ${unidadesItem(it)} un.  [ ] impresso   [ ] entregue\n`),
       `Subtotal: ${euro(t.subtotal)} (${t.unidades} un.)`];
     if (t.desconto) R.push(`Desconto (${t.descontoTexto} × ${t.grupos}): −${euro(t.desconto)}`);
     if (est && est.portes != null) R.push(`Portes (${est.entrega}): ${euro(+est.portes)}`);
