@@ -1,5 +1,5 @@
 {
-  "versao": "4.5.1",
-  "data": "2026-12-31",
-  "notas": "Corrige preview do porta-canetas de busto: ao trocar de variante/categoria atualiza já com aviso, sem mostrar a variante anterior (Benfica com BOMBEIROS nas costas), e mantém a vista Frente/Costas escolhida. Inclui tudo da 4.5.0."
+  "versao": "4.6.0",
+  "data": "2027-01-01",
+  "notas": "Porta-canetas de busto: mais 8 clubes inspiração (SC Braga, Vitória SC, Vitória FC, Boavista, Belenenses, Académica, Farense e SC Mineiro Aljustrelense), 17 variantes no total. Inclui a correção do preview da 4.5.1 (Benfica com BOMBEIROS nas costas)."
 }
