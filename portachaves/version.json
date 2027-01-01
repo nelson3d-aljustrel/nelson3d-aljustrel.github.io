@@ -1,5 +1,5 @@
 {
-  "versao": "4.5.0",
+  "versao": "4.5.1",
   "data": "2026-12-31",
-  "notas": "Porta-canetas de busto personalizável: Profissões e Clubes inspiração, nome opcional na base. Inclui tudo da 4.4.4."
+  "notas": "Corrige preview do porta-canetas de busto: ao trocar de variante/categoria atualiza já com aviso, sem mostrar a variante anterior (Benfica com BOMBEIROS nas costas), e mantém a vista Frente/Costas escolhida. Inclui tudo da 4.5.0."
 }

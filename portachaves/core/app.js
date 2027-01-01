@@ -188,14 +188,24 @@ function reporCanvas() {
   const el = $('canvas3d'); if (!el || !canvasCasa) return;
   if (el.parentElement !== canvasCasa.pai) canvasCasa.pai.insertBefore(el, canvasCasa.seguinte);
 }
-let timerPreview = null;
+let timerPreview = null, seqPreview = 0;
 function agendarPreview(m) { clearTimeout(timerPreview); timerPreview = setTimeout(() => atualizarPreview(m), 220); }
+// 4.5.1: trocar de variante/categoria atualiza já, com aviso visível enquanto
+// gera — sem isto via-se o preview antigo (ex.: Benfica com «BOMBEIROS» nas
+// costas) durante os segundos de geração, e a vista saltava para a frente.
+function atualizarPreviewJa(m) { clearTimeout(timerPreview); atualizarPreview(m); }
 async function atualizarPreview(m) {
   if (!m?.produto?.preview3d || st.modelo !== m || !$('vNome')) return;
+  const seq = ++seqPreview;
   try {
     const pers = lerPersonalizacao(m);
+    const loader = $('loader3d');
+    if (loader) { loader.querySelector('span').textContent = '⏳ A atualizar pré-visualização…'; loader.hidden = false; }
     const font = await carregarFonte(m.produto.fontePreview || 'Lilita One');
+    await new Promise(r => setTimeout(r, 30)); // deixa o aviso pintar antes da geração pesada
+    if (seq !== seqPreview || st.modelo !== m) return; // já há uma atualização mais nova
     const res = m.preview({ W, font }, pers?.nome || '', { acabamento: pers?.acabamento, textura: pers?.textura, versao: pers?.versao, categoria: pers?.categoria, variante: pers?.variante, nome: pers?.nome, nome2: pers?.nome2 });
+    if (seq !== seqPreview || st.modelo !== m) return;
     st.res = res;
     // cores do cartão: Cor 1 = corpo (disco+letras), Cor 2 = cubo central (1 cor = tudo na Cor 1);
     // slots temporários só para mostrar(), sem mexer nas cores guardadas
@@ -204,16 +214,16 @@ async function atualizarPreview(m) {
     // 4.3.10: ids reais das partes; 4.3.13: previewPartSlots do produto (Marco: preto/branco)
     st.partSlots = m.produto.previewPartSlots || { corpo: 1, cubo: pers.nCores >= 2 ? 2 : 1 };
     st.coresPartes = res.coresPartes || null;
-    mostrar(res);
-    if (m.produto.vistaPreview) vista(m.produto.vistaPreview); // Marco N2: montado, de frente
+    mostrar(res); // mantém a vista escolhida (Frente/Costas) — 4.5.1
+    if (m.produto.vistaPreview && st.vistaInicialProduto !== m.id) { st.vistaInicialProduto = m.id; vista(m.produto.vistaPreview); } // só na 1.ª abertura do cartão
     st.slots = slotsAntes;
     $('medidas').textContent = (m.produto.medidasTextoPorVersao?.[pers?.versao] || `${res.size[0].toFixed(0)} × ${res.size[1].toFixed(0)} mm`) + ' · pré-visualização';
     const av = $('vAvisos'); if (av) { av.textContent = (res.avisos || []).join(' '); av.hidden = !(res.avisos || []).length; }
     if ($('loader3d')) $('loader3d').hidden = true;
-  } catch (e) { console.error('Pré-visualização ' + m.id, e); }
+  } catch (e) { console.error('Pré-visualização ' + m.id, e); if ($('loader3d')) $('loader3d').hidden = true; }
 }
 async function mostrarProduto(m, salvo = {}) {
-  const P = m.produto; limparCena(); st.res = null;
+  const P = m.produto; limparCena(); st.res = null; st.vistaInicialProduto = null; seqPreview++;
   $('medidas').textContent = P.medidasTexto || ''; $('avisos').textContent = '';
   const v = $('vitrine');
   const precosM = st.precos?.cfg?.modelos?.[m.id] || {};
@@ -270,7 +280,7 @@ async function mostrarProduto(m, salvo = {}) {
     if (paramsIni.textura && $('vTextura')) $('vTextura').value = paramsIni.textura;
     $('vNome').oninput = () => { const v=$('vNome'); if (P.nomeMaiusculas !== false) { const u=v.value.toUpperCase(); if (v.value!==u) { const c=v.selectionStart; v.value=u; try{v.setSelectionRange(c,c);}catch(e){} } } atualizarPreco(); if (P.preview3d) agendarPreview(m); };
     if ($('vNome2')) $('vNome2').oninput = () => { const v=$('vNome2'); const u=v.value.toUpperCase(); if (v.value!==u) { const c=v.selectionStart; v.value=u; try{v.setSelectionRange(c,c);}catch(e){} } atualizarPreco(); if (P.preview3d) agendarPreview(m); };
-    if ($('vVersao')) $('vVersao').onchange = () => { const d = $('vCoresDesc'); if (d && P.coresTextoDe) d.textContent = 'Cores: ' + P.coresTextoDe($('vVersao').value); atualizarPreco(); if (P.preview3d) agendarPreview(m); };
+    if ($('vVersao')) $('vVersao').onchange = () => { const d = $('vCoresDesc'); if (d && P.coresTextoDe) d.textContent = 'Cores: ' + P.coresTextoDe($('vVersao').value); atualizarPreco(); if (P.preview3d) atualizarPreviewJa(m); };
     if ($('vCategoria')) $('vCategoria').onchange = () => { const c = P.categorias.find(x => x.id === $('vCategoria').value); $('vVersao').innerHTML = c.versoes.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); $('vVersao').onchange(); };
     v.querySelectorAll('[data-vista]').forEach(b => b.onclick = () => vista(b.dataset.vista));
     if ($('vNCores')) $('vNCores').onchange = () => { $('vCor2').disabled = +$('vNCores').value < 2; atualizarPreco(); if (P.preview3d) agendarPreview(m); };
