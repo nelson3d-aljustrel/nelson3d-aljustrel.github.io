@@ -1,4 +1,4 @@
-// Porta-canetas de busto (4.8.1): logo SMIRA corrigido para o CDR amarelo/preto e costas SMIRA preto fino (render v4 aprovado). mesmo busto para Profissões, Clubes e Banda de Aljustrel (SMIRA) inspiração.
+// Porta-canetas de busto (4.8.2): polo SMIRA azul claro #4FADD7 amostrado da foto real (render v5 aprovado); logo CDR amarelo/preto e costas SMIRA preto fino iguais a v4.8.1. mesmo busto para Profissões, Clubes e Banda de Aljustrel (SMIRA) inspiração.
 // 4.7.0: estilo «Farda clássica» nas profissões (texto + divisas no peito, sem nome no peito).
 // Logótipo do peito e profissão/clube das costas são placas separadas recortadas
 // para colar; nome opcional na frente da base de apoio. 9,90 € / 11,90 € com nome.
@@ -31,7 +31,7 @@ const VARIANTES = {
   academica:{nome:'Académica (inspiração)',cat:'clubes',cor:'#19191C',corNome:'Preto',fil:'preto',costas:'ACADÉMICA',costasFundo:'#19191C',costasLetras:'#FFFFFF'},
   farense:{nome:'Farense (inspiração)',cat:'clubes',cor:'#F5F8FA',corNome:'Branco, faixa preta',fil:'branco',costas:'FARENSE',costasFundo:'#1E1E20',costasLetras:'#FFFFFF',padrao:'faixa',cor2:'#1C1C20',faixaZ:54,faixaH:9},
   mineiro:{nome:'SC Mineiro Aljustrelense (inspiração)',cat:'clubes',cor:'#1464BE',corNome:'Riscas azul/branco/vermelho',fil:'azul',costas:'SC MINEIRO',costasFundo:'#14468C',costasLetras:'#FFFFFF',padrao:'riscas3',cor2:'#F5F8FA',cor3:'#CD232D'},
-  smira:{nome:'Banda de Aljustrel (SMIRA)',cat:'aljustrel',cor:'#A9CCE8',corNome:'Azul clarinho',fil:'azul',costas:'SMIRA',costasFundo:'#A9CCE8',costasLetras:'#191919',costasPoligonos:true},
+  smira:{nome:'Banda de Aljustrel (SMIRA)',cat:'aljustrel',cor:'#4FADD7',corNome:'Azul clarinho',fil:'azul',costas:'SMIRA',costasFundo:'#4FADD7',costasLetras:'#191919',costasPoligonos:true},
 };
 const varianteDe = (p={}) => VARIANTES[p.variante || p.versao] ? (p.variante || p.versao) : 'bombeiros';
 
