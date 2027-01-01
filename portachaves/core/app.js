@@ -174,11 +174,24 @@ function lerPersonalizacao(m) {
   const versaoSel = $('vVersao')?.value || P.versoes?.[0]?.[0] || '';
   const fixas = (P.coresDe ? P.coresDe(versaoSel) : P.coresFixas) || null;
   const nCores = fixas ? fixas.length : (P.soDuasCores ? 2 : Math.min(2, Math.max(1, +($('vNCores')?.value || 1))));
-  return { nome: P.nomeMaiusculas === false ? bruto : bruto.toUpperCase(), nome2: P.nomeMaiusculas === false ? bruto2 : bruto2.toUpperCase(), nCores,
+  const extra = {}; document.querySelectorAll('[data-extra]').forEach(el => { extra[el.dataset.extra] = el.value; });
+  return { ...extra, extra, nome: P.nomeMaiusculas === false ? bruto : bruto.toUpperCase(), nome2: P.nomeMaiusculas === false ? bruto2 : bruto2.toUpperCase(), nCores,
     cor1: fixas ? fixas[0].id : ($('vCor1')?.value || st.slots[0]),
     cor2: fixas ? (fixas[1]?.id || fixas[0].id) : ($('vCor2')?.value || st.slots[1]),
     versao: versaoSel, categoria: categoriaDe(m, versaoSel)?.id || '', categoriaNome: categoriaDe(m, versaoSel)?.nome || '', variante: versaoSel, varianteNome: versaoNomeDe(m, versaoSel),
     acabamento: $('vAcabamento')?.value || 'liso', textura: $('vTextura')?.value || 'diagonal' };
+}
+
+// 4.7.0: campos extra do produto (ex.: estilo/divisas do busto), dependem da variante
+const extraTextoDe = (m, pers) => (m?.produto?.extraTextoDe && pers) ? m.produto.extraTextoDe(pers) : [];
+function desenharCamposExtra(m, valoresIni = {}) {
+  const box = $('vExtra'); if (!box) return;
+  const P = m.produto;
+  const atuais = { ...valoresIni };
+  box.querySelectorAll('[data-extra]').forEach(el => { atuais[el.dataset.extra] = el.value; });
+  const campos = P.camposExtraDe ? P.camposExtraDe($('vVersao')?.value || '', atuais) : [];
+  box.innerHTML = campos.map(c => `<label>${esc(c.nome)} <select data-extra="${esc(c.id)}">${c.opcoes.map(([v, t]) => `<option value="${esc(v)}" ${String(c.valor) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`).join('');
+  box.querySelectorAll('[data-extra]').forEach(el => el.onchange = () => { desenharCamposExtra(m); atualizarPreco(); if (P.preview3d) atualizarPreviewJa(m); });
 }
 
 // 4.3.8: o canvas 3D muda-se para dentro do cartão do spinner (galeria) e volta
@@ -204,7 +217,7 @@ async function atualizarPreview(m) {
     const font = await carregarFonte(m.produto.fontePreview || 'Lilita One');
     await new Promise(r => setTimeout(r, 30)); // deixa o aviso pintar antes da geração pesada
     if (seq !== seqPreview || st.modelo !== m) return; // já há uma atualização mais nova
-    const res = m.preview({ W, font }, pers?.nome || '', { acabamento: pers?.acabamento, textura: pers?.textura, versao: pers?.versao, categoria: pers?.categoria, variante: pers?.variante, nome: pers?.nome, nome2: pers?.nome2 });
+    const res = m.preview({ W, font }, pers?.nome || '', { acabamento: pers?.acabamento, textura: pers?.textura, versao: pers?.versao, categoria: pers?.categoria, variante: pers?.variante, nome: pers?.nome, nome2: pers?.nome2, ...(pers?.extra || {}) });
     if (seq !== seqPreview || st.modelo !== m) return;
     st.res = res;
     // cores do cartão: Cor 1 = corpo (disco+letras), Cor 2 = cubo central (1 cor = tudo na Cor 1);
@@ -242,6 +255,7 @@ async function mostrarProduto(m, salvo = {}) {
   const persHtml = P.personalizavel ? `<div class="pers">
       ${P.notaDestacada ? `<div class="notaDestacada">${esc(P.notaDestacada)}</div>` : ''}
       ${versoesHtml}
+      <div id="vExtra" style="display:contents"></div>
       <label>${esc(P.nomeRotulo || 'Nome ou palavra')} <input id="vNome" type="text" maxlength="${P.nomeMax || 20}" placeholder="${esc(P.nomePlaceholder || 'Ex.: MARTINA')}" autocomplete="off" value="${esc(nomeIni)}"></label>
       ${P.duasPalavras ? `<label>${esc(P.nome2Rotulo || 'Segunda palavra')} <input id="vNome2" type="text" maxlength="${P.nomeMax || 20}" placeholder="${esc(P.nome2Placeholder || '')}" autocomplete="off" value=""></label>` : ''}
       ${(P.coresFixas || P.coresDe) ? `<div class="desc" id="vCoresDesc">Cores: ${esc(P.coresTextoDe ? P.coresTextoDe(versaoIni) : P.coresFixas.map(c => c.nome).join(' e ') + ' (como o marco verdadeiro)')}</div>` : `${P.soDuasCores ? '' : `<label>N.º de cores <select id="vNCores"><option value="1" ${nCoresIni === 1 ? 'selected' : ''}>1 cor — ${euro(+precosM.umaCor || 0)}</option><option value="2" ${nCoresIni === 2 ? 'selected' : ''}>2 cores — ${euro(+precosM.duasCores || 0)}</option></select></label>`}
@@ -280,7 +294,8 @@ async function mostrarProduto(m, salvo = {}) {
     if (paramsIni.textura && $('vTextura')) $('vTextura').value = paramsIni.textura;
     $('vNome').oninput = () => { const v=$('vNome'); if (P.nomeMaiusculas !== false) { const u=v.value.toUpperCase(); if (v.value!==u) { const c=v.selectionStart; v.value=u; try{v.setSelectionRange(c,c);}catch(e){} } } atualizarPreco(); if (P.preview3d) agendarPreview(m); };
     if ($('vNome2')) $('vNome2').oninput = () => { const v=$('vNome2'); const u=v.value.toUpperCase(); if (v.value!==u) { const c=v.selectionStart; v.value=u; try{v.setSelectionRange(c,c);}catch(e){} } atualizarPreco(); if (P.preview3d) agendarPreview(m); };
-    if ($('vVersao')) $('vVersao').onchange = () => { const d = $('vCoresDesc'); if (d && P.coresTextoDe) d.textContent = 'Cores: ' + P.coresTextoDe($('vVersao').value); atualizarPreco(); if (P.preview3d) atualizarPreviewJa(m); };
+    desenharCamposExtra(m, paramsIni);
+    if ($('vVersao')) $('vVersao').onchange = () => { const d = $('vCoresDesc'); if (d && P.coresTextoDe) d.textContent = 'Cores: ' + P.coresTextoDe($('vVersao').value); desenharCamposExtra(m); atualizarPreco(); if (P.preview3d) atualizarPreviewJa(m); };
     if ($('vCategoria')) $('vCategoria').onchange = () => { const c = P.categorias.find(x => x.id === $('vCategoria').value); $('vVersao').innerHTML = c.versoes.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); $('vVersao').onchange(); };
     v.querySelectorAll('[data-vista]').forEach(b => b.onclick = () => vista(b.dataset.vista));
     if ($('vNCores')) $('vNCores').onchange = () => { $('vCor2').disabled = +$('vNCores').value < 2; atualizarPreco(); if (P.preview3d) agendarPreview(m); };
@@ -745,7 +760,7 @@ function textoPropostaProduto() {
     const pers = lerPersonalizacao(m) || { nome: '', versao: P.versoes[0][0] };
     const L = P.categorias
       ? ['Olá! 😊 Aqui fica a proposta do teu porta-canetas:', '', `${P.emoji || '🖊️'} Artigo: ${P.titulo} — ${P.subtitulo}`,
-        `📂 Categoria: ${categoriaDe(m, pers.versao)?.nome || ''}`, `🔑 Variante: ${versaoNomeDe(m, pers.versao)}`, `✏️ Nome na base: ${pers.nome ? `«${pers.nome}»` : 'sem nome'}`, `🎨 Cores: ${P.coresTextoDe ? P.coresTextoDe(pers.versao) : ''}`]
+        `📂 Categoria: ${categoriaDe(m, pers.versao)?.nome || ''}`, `🔑 Variante: ${versaoNomeDe(m, pers.versao)}`, ...(extraTextoDe(m, pers).length ? [`👕 Estilo: ${extraTextoDe(m, pers).join(' · ')}`] : []), `✏️ Nome na base: ${pers.nome ? `«${pers.nome}»` : 'sem nome'}`, `🎨 Cores: ${P.coresTextoDe ? P.coresTextoDe(pers.versao) : ''}`]
       : ['Olá! 😊 Aqui fica a proposta do teu marco:', '', `${P.emoji || '🛣️'} Artigo: ${P.titulo} — ${P.subtitulo}`,
         `🔑 Versão: ${versaoNomeDe(m, pers.versao)}`, `✏️ Nome na base: ${pers.nome ? `«${pers.nome}»` : 'sem nome'}`, '🎨 Cores: Preto e branco'];
     if (o && !o.aCombinar) { L.push(`🔢 Quantidade: ${o.unidades}`); L.push(`💶 Total: ${euro(o.total)}` + (o.unidades > 1 ? ` (${o.unidades} × ${euro(o.linhas[0].unit)})` : '')); }
@@ -817,7 +832,7 @@ async function exportarPDFProduto({ baixar: descarregar = true } = {}) {
   if ($('pdfCliente').value) linha('Cliente:', $('pdfCliente').value);
   linha('Artigo:', m.nome); if (P.medidasTexto) linha('Medidas:', P.medidasTexto);
   if (P.personalizavel) { const pers = lerPersonalizacao(m); if (pers) {
-    if (P.categorias) { linha('Categoria:', categoriaDe(m, pers.versao)?.nome || ''); linha('Variante:', versaoNomeDe(m, pers.versao)); linha('Nome na base:', pers.nome ? `«${pers.nome}»` : 'sem nome'); linha('Cores:', P.coresTextoDe ? P.coresTextoDe(pers.versao) : ''); }
+    if (P.categorias) { linha('Categoria:', categoriaDe(m, pers.versao)?.nome || ''); linha('Variante:', versaoNomeDe(m, pers.versao)); if (extraTextoDe(m, pers).length) linha('Estilo:', extraTextoDe(m, pers).join(' · ')); linha('Nome na base:', pers.nome ? `«${pers.nome}»` : 'sem nome'); linha('Cores:', P.coresTextoDe ? P.coresTextoDe(pers.versao) : ''); }
     else if (P.versoes) { linha('Versão:', versaoNomeDe(m, pers.versao)); linha('Nome na base:', pers.nome ? `«${pers.nome}»` : 'sem nome'); linha('Cores:', 'Preto e branco'); }
     else { linha('Nome/palavra:', pers.nome || '(a escolher)'); linha('Cores:', [fil(pers.cor1), ...(pers.nCores >= 2 ? [fil(pers.cor2)] : [])].map(f => nomeCurto(f.nome)).join(' + ') + ` (${pers.nCores} ${pers.nCores === 1 ? 'cor' : 'cores'})`); }
   } }
@@ -1163,14 +1178,14 @@ async function adicionarProduto(m) {
     ? `${P.titulo} — ${versaoNome}${pers?.nome ? ` com nome «${pers.nome}»` : ' sem nome'}`
     : (P.duasPalavras && pers?.nome ? `${P.titulo} «${pers.nome} / ${pers.nome2}»` : (pers?.nome ? `${P.titulo} «${pers.nome}»` : P.titulo));
   const incluiCurtoPers = P.versoes
-    ? [...(pers?.categoriaNome ? [pers.categoriaNome] : []), versaoNome, pers?.nome ? `Nome «${pers.nome}» na base` : 'Sem nome', ...(P.incluiCurto || [])]
+    ? [...(pers?.categoriaNome ? [pers.categoriaNome] : []), versaoNome, ...extraTextoDe(m, pers), pers?.nome ? `Nome «${pers.nome}» na base` : 'Sem nome', ...(P.incluiCurto || [])]
     : (P.incluiCurto || P.inclui).slice();
   const item = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), produto: true,
     modeloId: m.id, modeloNome: m.nome, titulo: tituloPers, inclui: P.inclui.slice(), incluiCurto: incluiCurtoPers, nomes: pers?.nome ? [pers.nome] : [], texto: pers?.nome || '', fonte: null,
-    versao: pers?.versao || '', versaoNome, categoria: pers?.categoria || '', categoriaNome: pers?.categoriaNome || '', variante: pers?.variante || pers?.versao || '', varianteNome: versaoNome, nomePersonalizado: pers?.nome || '',
+    versao: pers?.versao || '', versaoNome, categoria: pers?.categoria || '', categoriaNome: pers?.categoriaNome || '', variante: pers?.variante || pers?.versao || '', varianteNome: versaoNome, nomePersonalizado: pers?.nome || '', estilo: pers?.estilo || '', divisas: pers?.divisas ?? '', extraTexto: extraTextoDe(m, pers).join(' · '),
     fonteProduto: P.fontePreview || null, emoji: P.emoji || '🖼️', resumoCurto: P.resumoCurto || (m.id === 'litofano' ? 'com base Nelson 3D e vela LED' : ''), credito: P.credito || '',
-    params: pers ? { acabamento: pers.acabamento, textura: pers.textura, versao: pers.versao, categoria: pers.categoria || '', variante: pers.variante || pers.versao, nome: pers.nome, nome2: pers.nome2 || '' } : {}, acabamento: pers ? acabamentoTexto(pers) : '', nCores: pers ? pers.nCores : 0, slots: pers ? [pers.cor1, pers.cor2].slice(0, pers.nCores) : [], partSlots: (P.coresFixas || P.coresDe || P.previewPartSlots) ? Object.fromEntries(m.partes.map(d => [d.id, d.slot])) : (pers ? { corpo: 1, cubo: pers.nCores >= 2 ? 2 : 1 } : {}), cores,
+    params: pers ? { acabamento: pers.acabamento, textura: pers.textura, versao: pers.versao, categoria: pers.categoria || '', variante: pers.variante || pers.versao, nome: pers.nome, nome2: pers.nome2 || '', ...(pers.extra || {}) } : {}, acabamento: pers ? acabamentoTexto(pers) : '', nCores: pers ? pers.nCores : 0, slots: pers ? [pers.cor1, pers.cor2].slice(0, pers.nCores) : [], partSlots: (P.coresFixas || P.coresDe || P.previewPartSlots) ? Object.fromEntries(m.partes.map(d => [d.id, d.slot])) : (pers ? { corpo: 1, cubo: pers.nCores >= 2 ? 2 : 1 } : {}), cores,
     qtd: o.qtd, linhas: o.linhas.map(l => ({ nome: l.nome, unit: l.unit, detalhe: l.detalhe })),
     medidas: (P.medidasPorVersao?.[pers?.versao] || P.medidas || []).slice(), thumb, imagem: null, criado: new Date().toISOString(),
   };
@@ -1394,14 +1409,14 @@ function ligarCarrinho() {
 // ---------- 1.3.0: pedido online (versão cliente) e link de 1 clique ----------
 function pedidoAtual(extra = {}) {
   const m = st.modelo; const pers = lerPersonalizacao(m);
-  if (pers) return { v: 1, m: m.id, t: pers.nome, f: null, n: pers.nCores, s: [pers.cor1, pers.cor2].slice(0, pers.nCores), p: { versao: pers.versao, categoria: pers.categoria || '', variante: pers.variante || pers.versao, nome: pers.nome, acabamento: pers.acabamento, textura: pers.textura }, ps: {}, q: Math.max(1, parseInt($('qtd').value) || 1), ...extra };
+  if (pers) return { v: 1, m: m.id, t: pers.nome, f: null, n: pers.nCores, s: [pers.cor1, pers.cor2].slice(0, pers.nCores), p: { versao: pers.versao, categoria: pers.categoria || '', variante: pers.variante || pers.versao, nome: pers.nome, acabamento: pers.acabamento, textura: pers.textura, ...(pers.extra || {}) }, ps: {}, q: Math.max(1, parseInt($('qtd').value) || 1), ...extra };
   return { v: 1, m: m.id, t: m.semTexto ? '' : $('texto').value, f: m.semFonte ? null : st.fonte, n: nCores(), s: st.slots.slice(0, nCores()), p: st.params, ps: st.partSlots, q: Math.max(1, parseInt($('qtd').value) || 1), ...extra };
 }
 function linkPedido(extra) { return ((st.loja && st.loja.linkPC) || 'http://127.0.0.1:8765/') + '?pedido=' + b64urlEnc(JSON.stringify(pedidoAtual(extra))); }
 function resumoPedido() {
   const m = st.modelo, o = orcamento();
   if (m.produto) { const pers = lerPersonalizacao(m); return {
-    'Artigo': m.nome, ...(m.produto.categorias ? { 'Categoria': pers?.categoriaNome || '', 'Variante': versaoNomeDe(m, pers?.versao), 'Nome na base': pers?.nome || 'sem nome' } : m.produto.versoes ? { 'Versão': versaoNomeDe(m, pers?.versao), 'Nome na base': pers?.nome || 'sem nome' } : { 'Nome/palavra': pers?.nome || '—' }),
+    'Artigo': m.nome, ...(m.produto.categorias ? { 'Categoria': pers?.categoriaNome || '', 'Variante': versaoNomeDe(m, pers?.versao), ...(extraTextoDe(m, pers).length ? { 'Estilo': extraTextoDe(m, pers).join(' · ') } : {}), 'Nome na base': pers?.nome || 'sem nome' } : m.produto.versoes ? { 'Versão': versaoNomeDe(m, pers?.versao), 'Nome na base': pers?.nome || 'sem nome' } : { 'Nome/palavra': pers?.nome || '—' }),
     'Cores': m.produto.coresTextoDe && pers ? m.produto.coresTextoDe(pers.versao) : pers ? [fil(pers.cor1), ...(pers.nCores >= 2 ? [fil(pers.cor2)] : [])].map(f => nomeCurto(f.nome)).join(' + ') : '—',
     'Preço indicativo': o && !o.aCombinar ? `${euro(o.total)} (${o.unidades} un.)` : 'a combinar',
   }; }
@@ -1499,7 +1514,7 @@ const pcDoItem = (it) => it.pronto ? ({ m: it.modeloId, v: it.variante || '', q:
 async function payloadLoja(d) {
   const t = totaisLoja(); const itens = [];
   for (const it of carrinho) itens.push({ modeloId: it.modeloId, modeloNome: it.modeloNome, nomes: it.nomes, fonte: it.fonte, cores: it.cores, qtd: it.qtd, unidades: unidadesItem(it),
-    versao: it.versao || '', versaoNome: it.versaoNome || '', categoria: it.categoria || '', categoriaNome: it.categoriaNome || '', variante: it.variante || it.versao || '', varianteNome: it.varianteNome || it.versaoNome || '', nomePersonalizado: it.nomePersonalizado || '', detalhe: it.linhas.map(l => l.detalhe).join('; '), precoUnit: Math.round(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length * 100) / 100, subtotal: Math.round(valorItem(it) * 100) / 100, medidas: it.medidas, acabamento: it.acabamento || acabamentoTexto(it.params), pc: pcDoItem(it), thumb: await reduzirThumb(it.thumb) });
+    versao: it.versao || '', versaoNome: it.versaoNome || '', categoria: it.categoria || '', categoriaNome: it.categoriaNome || '', variante: it.variante || it.versao || '', varianteNome: it.varianteNome || it.versaoNome || '', nomePersonalizado: it.nomePersonalizado || '', estilo: it.estilo || it.params?.estilo || '', divisas: it.divisas ?? it.params?.divisas ?? '', extraTexto: it.extraTexto || '', detalhe: it.linhas.map(l => l.detalhe).join('; '), precoUnit: Math.round(it.linhas.reduce((a, l) => a + l.unit, 0) / it.linhas.length * 100) / 100, subtotal: Math.round(valorItem(it) * 100) / 100, medidas: it.medidas, acabamento: it.acabamento || acabamentoTexto(it.params), pc: pcDoItem(it), thumb: await reduzirThumb(it.thumb) });
   return { v: 2, origem: 'portachaves-online', versao: st.versao.versao, enviadoEm: new Date().toISOString(),
     cliente: { nome: d.nome, email: d.email, telemovel: d.tel },
     entrega: { id: d.entrega.id, nome: d.entrega.nome, portes: +d.entrega.portes || 0, ctt: !!d.entrega.ctt, morada: d.morada },
@@ -1509,7 +1524,7 @@ async function payloadLoja(d) {
 }
 function textoEncomendaLoja() {
   const d = dadosFormLoja(), t = totaisLoja(), L = ['Encomenda Nelson 3D', ''];
-  carrinho.forEach((it, i) => L.push(`${i + 1}) ${it.modeloNome} — ${tituloItem(it)}${it.fonte ? ' (letra ' + it.fonte + ')' : ''}`, `   Cores: ${coresTexto(it.cores)}${(it.acabamento || acabamentoTexto(it.params)) ? ' · Acabamento: ' + (it.acabamento || acabamentoTexto(it.params)) : ''}`, `   ${unidadesItem(it)} un. = ${euro(valorItem(it))}` + (notaPar(it) ? ' (' + notaPar(it) + ')' : '')));
+  carrinho.forEach((it, i) => L.push(`${i + 1}) ${it.modeloNome} — ${tituloItem(it)}${it.fonte ? ' (letra ' + it.fonte + ')' : ''}`, ...(it.extraTexto ? [`   Estilo: ${it.extraTexto}`] : []), `   Cores: ${coresTexto(it.cores)}${(it.acabamento || acabamentoTexto(it.params)) ? ' · Acabamento: ' + (it.acabamento || acabamentoTexto(it.params)) : ''}`, `   ${unidadesItem(it)} un. = ${euro(valorItem(it))}` + (notaPar(it) ? ' (' + notaPar(it) + ')' : '')));
   L.push('', `Porta-chaves: ${euro(t.subtotal)}`); if (t.desconto) L.push(`Desconto: −${euro(t.desconto)}`);
   L.push(`Entrega: ${d.entrega ? d.entrega.nome : '—'} (${euro(t.portes)})`, `TOTAL: ${euro(t.total)}`, '');
   if (d.morada) L.push('Morada de envio:', d.morada.destinatario, d.morada.morada, `${d.morada.codigoPostal} ${d.morada.localidade}`, '');

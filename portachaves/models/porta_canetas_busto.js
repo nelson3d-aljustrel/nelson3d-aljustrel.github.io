@@ -1,4 +1,5 @@
-// Porta-canetas de busto (4.6.0): mesmo busto para Profissões e Clubes inspiração.
+// Porta-canetas de busto (4.7.0): mesmo busto para Profissões e Clubes inspiração.
+// 4.7.0: estilo «Farda clássica» nas profissões (texto + divisas no peito, sem nome no peito).
 // Logótipo do peito e profissão/clube das costas são placas separadas recortadas
 // para colar; nome opcional na frente da base de apoio. 9,90 € / 11,90 € com nome.
 import { textPolys, csFromPolys, fontScale, hasGlyph, roundedRect } from '../core/geom.js';
@@ -12,12 +13,12 @@ const COSTAS = {"centro": [-1.0, 25.618460353472184, 60.18586730957031], "eixoX"
 const PLACA_BASE_T = 0.64, PLACA_COR_T = 0.48;
 
 const VARIANTES = {
-  bombeiros:{nome:'Bombeiros',cat:'profissoes',cor:'#B21C1C',corNome:'Vermelho',fil:'vermelho-cereja',costas:'BOMBEIROS',costasFundo:'#232326',costasLetras:'#F5BE46'},
-  gnr:{nome:'GNR',cat:'profissoes',cor:'#5C703A',corNome:'Verde GNR',fil:'silk-verde-escuro',costas:'GNR',costasFundo:'#303E22',costasLetras:'#FFFFFF'},
-  psp:{nome:'PSP',cat:'profissoes',cor:'#183069',corNome:'Azul PSP',fil:'azul',costas:'PSP',costasFundo:'#102048',costasLetras:'#FFFFFF'},
-  inem:{nome:'INEM',cat:'profissoes',cor:'#008491',corNome:'Azul-esverdeado INEM',fil:'azul-ciano',costas:'INEM',costasFundo:'#F5F8FA',costasLetras:'#006991'},
-  enfermeiro:{nome:'Enfermeiro/a',cat:'profissoes',cor:'#EEF2F2',corNome:'Branco',fil:'branco',costas:'ENFERMAGEM',costasFundo:'#F5FAFA',costasLetras:'#007D7D'},
-  exercito:{nome:'Exército',cat:'profissoes',cor:'#60643E',corNome:'Verde tropa',fil:'silk-verde-escuro',costas:'EXÉRCITO',costasFundo:'#3E442A',costasLetras:'#F5D26E'},
+  bombeiros:{nome:'Bombeiros',cat:'profissoes',cor:'#B21C1C',corNome:'Vermelho',fil:'vermelho-cereja',costas:'BOMBEIROS',costasFundo:'#232326',costasLetras:'#F5BE46',frente:'BOMBEIROS',textoLetras:'#FFFFFF',divisas:{fundo:'#16161A',chevron:'#E8B43C'}},
+  gnr:{nome:'GNR',cat:'profissoes',cor:'#5C703A',corNome:'Verde GNR',fil:'silk-verde-escuro',costas:'GNR',costasFundo:'#303E22',costasLetras:'#FFFFFF',frente:'GNR',textoLetras:'#FFFFFF',divisas:{fundo:'#1E2418',chevron:'#E8BE50'}},
+  psp:{nome:'PSP',cat:'profissoes',cor:'#183069',corNome:'Azul PSP',fil:'azul',costas:'PSP',costasFundo:'#102048',costasLetras:'#FFFFFF',frente:'PSP',textoLetras:'#FFFFFF',divisas:{fundo:'#0E1A3A',chevron:'#D2DAE6'}},
+  inem:{nome:'INEM',cat:'profissoes',cor:'#008491',corNome:'Azul-esverdeado INEM',fil:'azul-ciano',costas:'INEM',costasFundo:'#F5F8FA',costasLetras:'#006991',frente:'INEM',textoLetras:'#FFFFFF'},
+  enfermeiro:{nome:'Enfermeiro/a',cat:'profissoes',cor:'#EEF2F2',corNome:'Branco',fil:'branco',costas:'ENFERMAGEM',costasFundo:'#F5FAFA',costasLetras:'#007D7D',frente:'ENFERMEIRO/A',textoLetras:'#006E73'},
+  exercito:{nome:'Exército',cat:'profissoes',cor:'#60643E',corNome:'Verde tropa',fil:'silk-verde-escuro',costas:'EXÉRCITO',costasFundo:'#3E442A',costasLetras:'#F5D26E',frente:'EXÉRCITO',textoLetras:'#FFFFFF',divisas:{fundo:'#22261A',chevron:'#E8BE50'}},
   benfica:{nome:'Benfica (inspiração)',cat:'clubes',cor:'#BE1C26',corNome:'Vermelho',fil:'vermelho-cereja',costas:'BENFICA',costasFundo:'#96141C',costasLetras:'#FFFFFF'},
   sporting:{nome:'Sporting (inspiração)',cat:'clubes',cor:'#00824B',corNome:'Verde com faixa branca',fil:'verde-relva',costas:'SPORTING',costasFundo:'#00693E',costasLetras:'#FFFFFF',padrao:'faixa',cor2:'#FFFFFF'},
   porto:{nome:'Porto (inspiração)',cat:'clubes',cor:'#F5F8FC',corNome:'Branco com riscas azuis',fil:'branco',costas:'PORTO',costasFundo:'#0050A0',costasLetras:'#FFFFFF',padrao:'riscas',cor2:'#0050A0'},
@@ -120,6 +121,33 @@ function placaCostas(W,font,v){
   const letras=t?curvarPlaca(W,t.cs.extrude(PLACA_COR_T).translate([0,0,PLACA_BASE_T]),10000,61):null;
   return {mesa4_costas_fundo:fundo,mesa4_costas_letras:letras};
 }
+// --- Farda clássica (4.7.0): texto da profissão + divisas, placas curvadas ---
+const FRENTE_Y=10, DIVISAS_Y=-2.75; // centros no planalto do peito (30,6×34,2)
+function placaTextoFrente(W,font,v){
+  const w=v.frente.length>10?34:30;
+  const fundo=curvarPlaca(W,roundedRect(W,-w/2,-3.25,w/2,3.25,2).extrude(PLACA_BASE_T),87,69);
+  const t=textoCentrado(W,font,v.frente,4.5,w-2);
+  const letras=t?curvarPlaca(W,t.cs.extrude(PLACA_COR_T).translate([0,0,PLACA_BASE_T]),87,69):null;
+  const tr=m=>m?m.translate([0,FRENTE_Y,0]):null;
+  return {mesa3_frente_fundo:tr(fundo),mesa3_frente_letras:tr(letras)};
+}
+function placaDivisas(W,n){
+  if(!n) return {};
+  const fundo=curvarPlaca(W,roundedRect(W,-7,-8,7,8,2).extrude(PLACA_BASE_T),87,69);
+  const polys=[];
+  for(let i=0;i<n;i++){const y=((n-1)/2-i)*4.1;
+    polys.push([[-4.8,y-2.05],[0,y+2.05],[4.8,y-2.05],[4.8,y-0.55],[0,y+0.55],[-4.8,y-0.55]]);}
+  const cs=csPolys(W,polys);
+  const chev=cs?curvarPlaca(W,cs.extrude(PLACA_COR_T).translate([0,0,PLACA_BASE_T]),87,69):null;
+  const tr=m=>m?m.translate([0,DIVISAS_Y,0]):null;
+  return {mesa3_divisas_fundo:tr(fundo),mesa3_divisas_chevrons:tr(chev)};
+}
+function placaCostasClassica(W,font,v){
+  const fundo=curvarPlaca(W,roundedRect(W,-28,-7,28,7,3).extrude(PLACA_BASE_T),10000,61);
+  const t=textoCentrado(W,font,v.costas,9,52);
+  const letras=t?curvarPlaca(W,t.cs.extrude(PLACA_COR_T).translate([0,0,PLACA_BASE_T]),10000,61):null;
+  return {mesa4_costas_fundo:fundo,mesa4_costas_letras:letras};
+}
 function limparNome(font,texto,avisos){
   let nome=String(texto||'').replace(/\s+/g,' ').trim();
   if(nome.length>20){avisos.push('Nome muito comprido: fica só com os primeiros 20 caracteres.');nome=nome.slice(0,20).trim();}
@@ -146,9 +174,16 @@ function geometria(ctx,texto,params={},montado=false){
   const id=varianteDe(params), v=VARIANTES[id];
   const nome=limparNome(font,texto??params.nome??'',avisos);
   const busto=bustoPartes(W,v), base=baseApoio(W);
-  const peito=placaPeito(W,id), costas=placaCostas(W,font,v), nomePlaca=placaNome(W,font,nome);
+  const classica=params.estilo==='classica'&&v.cat==='profissoes';
+  const nDiv=classica&&v.divisas?Math.min(3,Math.max(0,parseInt(params.divisas??3)||0)):0;
+  const peito=classica?{partes:{...placaTextoFrente(W,font,v),...placaDivisas(W,nDiv)},
+      cores:{mesa3_frente_fundo:v.cor,mesa3_frente_letras:v.textoLetras,
+        ...(nDiv?{mesa3_divisas_fundo:v.divisas.fundo,mesa3_divisas_chevrons:v.divisas.chevron}:{})},
+      placa:[v.frente.length>10?34:30,6.5]}
+    :placaPeito(W,id);
+  const costas=classica?placaCostasClassica(W,font,v):placaCostas(W,font,v), nomePlaca=placaNome(W,font,nome);
   const coresPartes={mesa1_busto:v.cor,mesa1_busto2:v.cor2||v.cor,mesa1_busto3:v.cor3||v.cor,mesa2_base:'#232326',...peito.cores,
-    mesa4_costas_fundo:v.costasFundo,mesa4_costas_letras:v.costasLetras,mesa5_nome_fundo:'#232326',mesa5_nome_letras:'#FFFFFF'};
+    mesa4_costas_fundo:classica?v.cor:v.costasFundo,mesa4_costas_letras:classica?v.textoLetras:v.costasLetras,mesa5_nome_fundo:'#232326',mesa5_nome_letras:'#FFFFFF'};
   if(montado){
     const zBusto=BASE.h-BASE.encaixe;
     const partes={};
@@ -178,8 +213,12 @@ function geometria(ctx,texto,params={},montado=false){
       ...(nomePlaca?[{nome:'Mesa5_nome_base',partes:mesa5}]:[]),
     ],partesDef,coresPartes,avisos:[...new Set(avisos)],texto:nome,minVolComponente:0.001,
     info:{'Categoria':v.cat==='clubes'?'Clubes inspiração':'Profissões','Variante':v.nome,
+      ...(v.cat==='profissoes'?{'Estilo':classica?'Farda clássica':'Emblema'}:{}),
+      ...(classica&&v.divisas?{'Divisas':nDiv?String(nDiv):'sem divisas'}:{}),
       'Nome na base':nome?`«${nome}»`:'sem nome',
-      'Impressão':'Mesa1 busto · Mesa2 base de apoio · Mesa3 placa do peito recortada (colar) · Mesa4 placa das costas 56×18 (colar)'+(nome?' · Mesa5 nome da base (colar)':'')+' · placa do peito '+peito.placa[0]+'×'+peito.placa[1]+' mm'}};
+      'Impressão':classica
+        ?'Mesa1 busto · Mesa2 base de apoio · Mesa3 texto do peito '+peito.placa[0]+'×6,5'+(nDiv?' + patch de divisas 14×16 ('+nDiv+')':'')+' (colar) · Mesa4 placa das costas 56×14 (colar)'+(nome?' · Mesa5 nome da base (colar)':'')
+        :'Mesa1 busto · Mesa2 base de apoio · Mesa3 placa do peito recortada (colar) · Mesa4 placa das costas 56×18 (colar)'+(nome?' · Mesa5 nome da base (colar)':'')+' · placa do peito '+peito.placa[0]+'×'+peito.placa[1]+' mm'}};
 }
 const PARTES=[
   {id:'mesa1_busto',nome:'Mesa1_busto',slot:1},
@@ -188,6 +227,10 @@ const PARTES=[
   {id:'mesa2_base',nome:'Mesa2_base_apoio_preta',slot:2},
   {id:'mesa3_peito_base',nome:'Mesa3_placa_peito_base',slot:4},
   ...[1,2,3,4,5,6,7,8].map(i=>({id:'mesa3_peito_c'+i,nome:'Mesa3_placa_peito_cor'+i,slot:4+i})),
+  {id:'mesa3_frente_fundo',nome:'Mesa3_texto_peito_fundo',slot:4},
+  {id:'mesa3_frente_letras',nome:'Mesa3_texto_peito_letras',slot:5},
+  {id:'mesa3_divisas_fundo',nome:'Mesa3_divisas_fundo',slot:6},
+  {id:'mesa3_divisas_chevrons',nome:'Mesa3_divisas_chevrons',slot:7},
   {id:'mesa4_costas_fundo',nome:'Mesa4_placa_costas_fundo',slot:13},
   {id:'mesa4_costas_letras',nome:'Mesa4_placa_costas_letras',slot:14},
   {id:'mesa5_nome_fundo',nome:'Mesa5_nome_fundo_preto',slot:2},
@@ -198,13 +241,22 @@ const CATEGORIAS=[
   {id:'clubes',nome:'Clubes inspiração',versoes:['benfica','sporting','porto','braga','vitoria_sc','vitoria_fc','boavista','belenenses','academica','farense','mineiro'].map(id=>[id,VARIANTES[id].nome])},
 ];
 export default {
-  id:'porta_canetas_busto',versao:'1.0.0',nome:'Porta-canetas de busto',descricao:'Busto porta-canetas de secretária personalizável: profissão ou clube inspiração, nome opcional na base.',
+  id:'porta_canetas_busto',versao:'1.1.0',nome:'Porta-canetas de busto',descricao:'Busto porta-canetas de secretária personalizável: profissão ou clube inspiração, nome opcional na base.',
   semTexto:true,semFonte:true,partes:PARTES,parametros:[],
   preview:(ctx,texto,params)=>geometria(ctx,texto,params,true),
   build:(ctx,texto,params)=>geometria(ctx,texto,params,false),
   produto:{
     online:true,personalizavel:true,preview3d:true,gera3mf:true,fontePreview:'Fredoka',precoPorNome:true,
     categorias:CATEGORIAS,versoes:CATEGORIAS.flatMap(c=>c.versoes),versaoRotulo:'Profissão / clube',
+    camposExtraDe:(versao,valores={})=>{const v=VARIANTES[versao];if(!v||v.cat!=='profissoes')return[];
+      const estilo=valores.estilo==='classica'?'classica':'emblema';
+      const campos=[{id:'estilo',nome:'Estilo',opcoes:[['emblema','Emblema'],['classica','Farda clássica']],valor:estilo}];
+      if(estilo==='classica'&&v.divisas)campos.push({id:'divisas',nome:'Divisas',opcoes:[['0','Sem divisas'],['1','1 divisa'],['2','2 divisas'],['3','3 divisas']],valor:String(valores.divisas??'3')});
+      return campos;},
+    extraTextoDe:(pers)=>{const v=VARIANTES[pers?.versao];if(!v||v.cat!=='profissoes')return[];
+      if(pers.estilo!=='classica')return['Emblema'];
+      const n=v.divisas?Math.min(3,Math.max(0,parseInt(pers.divisas??3)||0)):null;
+      return['Farda clássica',...(n===null?[]:[n?n+(n===1?' divisa':' divisas'):'sem divisas'])];},
     nomeOpcional:true,nomeMaiusculas:false,nomeRotulo:'Nome na base (opcional, +2,00 €)',nomePlaceholder:'Ex.: Miguel',nomeMax:20,
     coresDe:(id)=>{const v=VARIANTES[id]||VARIANTES.bombeiros;return[
       {id:v.fil,nome:v.corNome,cor:v.cor,partes:['busto']},
@@ -213,11 +265,11 @@ export default {
     ];},
     coresTextoDe:(id)=>{const v=VARIANTES[id]||VARIANTES.bombeiros;return `${v.corNome} (busto), preto (base) e cores do logótipo (placas)`;},
     vistaPreview:'frente',vistasPreview:[['frente','Frente'],['tras','Costas']],
-    previewNota:'Pré-visualização 3D — escolhe a categoria e a variante, vê a frente e as costas, e escreve o nome se quiseres. O logótipo do peito e o nome das costas são placas coladas.',
+    previewNota:'Pré-visualização 3D — escolhe a categoria e a variante, vê a frente e as costas, e escreve o nome se quiseres. Nas profissões podes escolher o estilo Emblema ou Farda clássica (texto e divisas). As placas do peito e das costas são coladas.',
     emoji:'🖊️',titulo:'Porta-canetas de busto',subtitulo:'Profissão ou clube inspiração, com o teu nome na base',
     selo:'9,90 € sem nome · 11,90 € com nome',
-    texto:'Porta-canetas de secretária em forma de busto/polo. Escolhe a profissão ou o clube inspiração: o logótipo vai no peito, a profissão ou o clube nas costas e, se quiseres, o teu nome na frente da base.',
-    inclui:['Busto porta-canetas com abertura para várias canetas','Logótipo do peito em placa recortada','Profissão/clube nas costas','Base de apoio preta','Nome personalizado na base (opcional)'],
+    texto:'Porta-canetas de secretária em forma de busto/polo. Escolhe a profissão ou o clube inspiração: no peito vai o logótipo ou, nas profissões em estilo farda clássica, o nome da profissão com divisas; nas costas a profissão ou o clube e, se quiseres, o teu nome na frente da base.',
+    inclui:['Busto porta-canetas com abertura para várias canetas','Peito: logótipo recortado ou farda clássica com divisas (profissões)','Profissão/clube nas costas','Base de apoio preta','Nome personalizado na base (opcional)'],
     incluiCurto:['busto + base','logótipo no peito','profissão/clube nas costas'],
     qtdAjuda:'(n.º de porta-canetas)',estadoTexto:'Porta-canetas de busto personalizável',
     medidas:[121,80,110],medidasTexto:'≈121 × 80 × 110 mm (montado)',
