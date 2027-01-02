@@ -7,6 +7,8 @@
 // pela API só aceita texto UTF-8 (o mesmo motivo das fontes/.wasm em .b64.txt);
 // a foto original fica em app/assets/produtos/spinner-nome.jpg.
 import { charPolys, csFromPolys, fontScale, hasGlyph } from '../core/geom.js';
+import { TEXTURAS as TEXTURAS_SPINNER, RELEVO_TEXTURA, padraoTextura } from '../core/texturas.js';
+export { TEXTURAS_SPINNER };
 const IMG =
   'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSF' +
   'BQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJ' +
@@ -571,21 +573,6 @@ function letraBoleada(W, cs) {
 
 // Textura em relevo (4.3.12, +0,50 €): mesmo padrão da letra articulada,
 // só na face de cima das letras e do disco — nunca no cubo/mecanismo.
-export const TEXTURAS_SPINNER = { diagonal:'Diagonal', diamante:'Diamante', pontos:'Pontos', ondas:'Ondas', hexagonos:'Hexágonos' };
-function padraoTextura(W, zona, tipo) {
-  const capsula=(x0,y0,x1,y1,w)=>{const r=w/2;return W.CrossSection.circle(r,24).translate([x0,y0]).add(W.CrossSection.circle(r,24).translate([x1,y1])).hull();};
-  const b=zona.bounds(); const [x0,y0,x1,y1]=[b.min[0]-4,b.min[1]-4,b.max[0]+4,b.max[1]+4];
-  const cx=(b.min[0]+b.max[0])/2, cy=(b.min[1]+b.max[1])/2; const partes=[];
-  const rib=(ang,off,w=1.3)=>{const a=ang*Math.PI/180,L=110,dx=Math.cos(a),dy=Math.sin(a),nx=-dy,ny=dx,px=cx+nx*off,py=cy+ny*off;partes.push(capsula(px-dx*L/2,py-dy*L/2,px+dx*L/2,py+dy*L/2,w));};
-  if(tipo==='diagonal'){for(let o=-70;o<=70;o+=3.4)rib(45,o);}
-  else if(tipo==='diamante'){for(let o=-70;o<=70;o+=3.4){rib(45,o);rib(-45,o);}}
-  else if(tipo==='pontos'){for(let y=y0,j=0;y<=y1;y+=3.4,j++)for(let x=x0+(j%2)*1.7;x<=x1;x+=3.4)partes.push(W.CrossSection.circle(0.85,28).translate([x,y]));}
-  else if(tipo==='ondas'){for(let y=y0;y<=y1;y+=3.6){let prev=null;for(let x=x0;x<=x1;x+=2.2){const q=[x,y+0.95*Math.sin((x-x0)/7.2*2*Math.PI)];if(prev)partes.push(capsula(prev[0],prev[1],q[0],q[1],1.15));prev=q;}}}
-  else if(tipo==='hexagonos'){const R=2.6,w=1.0;const hex=(hx,hy,r)=>new W.CrossSection([Array.from({length:6},(_,i)=>{const a=Math.PI/3*i+Math.PI/6;return[hx+r*Math.cos(a),hy+r*Math.sin(a)];})]);const dx=Math.sqrt(3)*R,dy=1.5*R;for(let row=0,y=y0;y<=y1+R;y+=dy,row++)for(let x=x0+(row%2)*dx/2;x<=x1+R;x+=dx)partes.push(hex(x,y,R).subtract(hex(x,y,R-w)));}
-  if(!partes.length)return null;
-  let pad=partes[0]; for(let i=1;i<partes.length;i++)pad=pad.add(partes[i]);
-  const r=pad.intersect(zona); return r.isEmpty()?null:r;
-}
 
 function geometriaSpinner(ctx, nome, montado, params = {}) {
   const W = ctx.W, font = ctx.font; const avisos = [];
@@ -630,7 +617,7 @@ function geometriaSpinner(ctx, nome, montado, params = {}) {
     let zona = W.CrossSection.circle(15.4, 128).subtract(W.CrossSection.circle(9.6, 128));
     for (const f of formasLetras) { const z = f.offset(-0.9, 'Round', 2, 32); if (!z.isEmpty()) zona = zona.add(z); }
     const pad = padraoTextura(W, zona, tipo);
-    if (pad) solidos.push(pad.extrude(0.45).translate([0, 0, SP.esp - 0.05])); // relevo 0,4 na face, mesma cor do corpo
+    if (pad) solidos.push(pad.extrude(RELEVO_TEXTURA[tipo] + 0.05).translate([0, 0, SP.esp - 0.05])); // relevo 0,4 na face, mesma cor do corpo
   }
   const corpo = W.Manifold.union([disco, ...solidos]);
   // cubo central em ampulheta (segura-se com os dedos, o corpo roda à volta)

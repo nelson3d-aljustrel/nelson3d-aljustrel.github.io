@@ -9,6 +9,7 @@ import { build3MF, buildSTL, partesParaExportar } from './export.js?v=4.3.13';
 import { cilindroLimpeza } from './geom.js?v=2.1.0';
 import { vetorizarFicheiro } from './vetorizar.js?v=2.1.0';
 import { carregarPrecos, gravarPrecos, calcular, completar, euro, numero } from './precos.js?v=4.3.13';
+import { TEXTURAS } from './texturas.js';
 
 const $ = (id) => document.getElementById(id);
 const LS = 'pc3d.estado.v1';
@@ -262,7 +263,7 @@ async function mostrarProduto(m, salvo = {}) {
       <div class="persCores"><label>${esc(P.coresRotulos?.[0] || (P.preview3d ? 'Cor 1 · corpo' : 'Cor 1'))} <select id="vCor1">${opcoesCor(cor1Ini)}</select></label>
       <label>${esc(P.coresRotulos?.[1] || (P.preview3d ? 'Cor 2 · centro' : 'Cor 2'))} <select id="vCor2" ${!P.soDuasCores && nCoresIni === 1 ? 'disabled' : ''}>${opcoesCor(cor2Ini)}</select></label></div>`}
       ${P.textura ? `<div class="persCores"><label>Acabamento <select id="vAcabamento"><option value="liso">Liso</option><option value="texturado">Texturado (+0,50 €)</option></select></label>
-      <label>Textura <select id="vTextura" disabled>${[['diagonal','Diagonal'],['diamante','Diamante'],['pontos','Pontos'],['ondas','Ondas'],['hexagonos','Hexágonos']].map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label></div>` : ''}
+      <label>Textura <select id="vTextura" disabled>${Object.entries(TEXTURAS).map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label></div>` : ''}
       ${P.preview3d ? '<div id="vAvisos" class="avisos" hidden></div>' : ''}
     </div>` : '';
   const galeria = P.preview3d
@@ -344,7 +345,7 @@ function desenharAcabamento() {
   }
 }
 const acabamentoTexto = (params) => [params?.estilo === 'grosso' ? 'Contorno grosso' : '',
-  !params?.acabamento ? '' : params.acabamento === 'texturado' ? `Texturado — ${{ diagonal: 'Diagonal', diamante: 'Diamante', pontos: 'Pontos', ondas: 'Ondas', hexagonos: 'Hexágonos' }[params.textura] || params.textura || ''}` : 'Liso'].filter(Boolean).join(' · ');
+  !params?.acabamento ? '' : params.acabamento === 'texturado' ? `Texturado — ${TEXTURAS[params.textura] || params.textura || ''}` : 'Liso'].filter(Boolean).join(' · ');
 
 // 1.2.3: repõe a cor de cada parte como vem no modelo (ex.: letras Cor 1, base/elos/argola Cor 2)
 function corPorOmissao() {
@@ -732,10 +733,10 @@ function orcamento() {
     const nomeItem = P.versoes
       ? `${P.titulo} — ${versaoNomeDe(m, pers?.versao)}${pers?.nome ? ` com nome «${pers.nome}»` : ' sem nome'}`
       : (P.duasPalavras && pers?.nome ? `${P.titulo} «${pers.nome} / ${pers.nome2 || ''}»` : (pers?.nome ? `${P.titulo} «${pers.nome}»` : P.titulo));
-    return calcular(st.precos.cfg, { modeloId: m.id, modeloNome: m.nome, itens: [{ nome: nomeItem, letras: 0 }], cores: pers ? pers.nCores : 1, qtd: $('qtd').value, precoManual: $('precoManual').value, produto: true, precoPorCores: !!P.precoPorCores, precoPorNome: !!P.precoPorNome, comNome: !!pers?.nome, versaoNome: versaoNomeDe(m, pers?.versao).toLowerCase(), nomePersonalizado: pers?.nome || '', textura: pers?.acabamento === 'texturado' ? ({ diagonal: 'Diagonal', diamante: 'Diamante', pontos: 'Pontos', ondas: 'Ondas', hexagonos: 'Hexágonos' }[pers.textura] || pers.textura) : null }); }
+    return calcular(st.precos.cfg, { modeloId: m.id, modeloNome: m.nome, itens: [{ nome: nomeItem, letras: 0 }], cores: pers ? pers.nCores : 1, qtd: $('qtd').value, precoManual: $('precoManual').value, produto: true, precoPorCores: !!P.precoPorCores, precoPorNome: !!P.precoPorNome, comNome: !!pers?.nome, versaoNome: versaoNomeDe(m, pers?.versao).toLowerCase(), nomePersonalizado: pers?.nome || '', textura: pers?.acabamento === 'texturado' ? (TEXTURAS[pers.textura] || pers.textura) : null }); }
   const itens = m.semTexto ? [{ nome: m.nome, letras: 0 }] : nomes().map(n => ({ nome: n, letras: m.linhasJuntas ? 0 : n.replace(/\s/g, '').length, pinos: m.id === 'nomepin' ? pinosDoNome(n) : 0 }));
   if (!itens.length) return null;
-  return calcular(st.precos.cfg, { modeloId: m.id, modeloNome: m.nome, itens, cores: coresUsadas().n, qtd: $('qtd').value, precoManual: $('precoManual').value, textura: st.params?.acabamento === 'texturado' ? ({ diagonal: 'Diagonal', diamante: 'Diamante', pontos: 'Pontos', ondas: 'Ondas', hexagonos: 'Hexágonos' }[st.params.textura] || st.params.textura) : null });
+  return calcular(st.precos.cfg, { modeloId: m.id, modeloNome: m.nome, itens, cores: coresUsadas().n, qtd: $('qtd').value, precoManual: $('precoManual').value, textura: st.params?.acabamento === 'texturado' ? (TEXTURAS[st.params.textura] || st.params.textura) : null });
 }
 function atualizarPreco() {
   const box = $('precoBox'); if (!box) return; const o = orcamento();

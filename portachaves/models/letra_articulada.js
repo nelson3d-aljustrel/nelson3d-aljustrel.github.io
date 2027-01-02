@@ -5,15 +5,14 @@
 // donut Ø6,8 (parede 1,25), pino Ø3,2 teardrop apoiado nas duas bochechas, folga 0,55,
 // meio-donut/olhal plano no topo esquerdo (exterior Ø8,3, furo Ø4,3, parede radial 2,0,
 // z 0–2,5 na cor do corpo) para a argola dividida. Imprime deitado, já montado, sem suportes.
-// Acabamento: liso ou texturado (relevo 0,4 mm só na face, na 2.ª cor).
+// Acabamento: liso ou texturado (relevo só na face, na 2.ª cor; 9 texturas em core/texturas.js).
 import { charPolys, csFromPolys, hasGlyph, prismX, afinarParaBico } from '../core/geom.js';
+import { TEXTURAS, RELEVO_TEXTURA, padraoTextura } from '../core/texturas.js';
+export { TEXTURAS };
 
 const ALT = 53, LARG = 35, GAP = 8, T = 6.0, FACE = 1.2, BODY = T - FACE;
 const R_OUT = 3.4, R_IN = 2.15, PIN_R = 1.6, CLR = 0.55, ZC = 3.2;
 const KNUCKLE = 4.6, CHEEK = 2.2, CON_W = KNUCKLE + 2 * CLR + 2 * CHEEK; // 10,1
-export const TEXTURAS = {
-  diagonal: 'Diagonal', diamante: 'Diamante', pontos: 'Pontos', ondas: 'Ondas', hexagonos: 'Hexágonos',
-};
 const ACENTOS = { 'Á':'A','À':'A','Â':'A','Ã':'A','Ä':'A','É':'E','È':'E','Ê':'E','Ë':'E','Í':'I','Ì':'I','Î':'I','Ï':'I','Ó':'O','Ò':'O','Ô':'O','Õ':'O','Ö':'O','Ú':'U','Ù':'U','Û':'U','Ü':'U','Ñ':'N' };
 
 function capsula(W, x0, y0, x1, y1, w) {
@@ -22,49 +21,6 @@ function capsula(W, x0, y0, x1, y1, w) {
 }
 const rect = (W, x0, y0, x1, y1) => W.CrossSection.square([x1 - x0, y1 - y0]).translate([x0, y0]);
 const disco = (W, cx, cy, r, n = 64) => W.CrossSection.circle(r, n).translate([cx, cy]);
-
-// Textura em relevo: padrão 2D recortado pela zona interior da faixa (recuo 0,7 mm dos bordos)
-function padraoTextura(W, zona, tipo) {
-  const b = zona.bounds();
-  const [x0, y0, x1, y1] = [b.min[0] - 4, b.min[1] - 4, b.max[0] + 4, b.max[1] + 4];
-  const cx = (b.min[0] + b.max[0]) / 2, cy = (b.min[1] + b.max[1]) / 2;
-  const partes = [];
-  const rib = (ang, off, w = 1.3) => { // nervura comprida rodada em torno do centro
-    const a = ang * Math.PI / 180, L = 90;
-    const dx = Math.cos(a), dy = Math.sin(a), nx = -dy, ny = dx;
-    const px = cx + nx * off, py = cy + ny * off;
-    partes.push(capsula(W, px - dx * L / 2, py - dy * L / 2, px + dx * L / 2, py + dy * L / 2, w));
-  };
-  if (tipo === 'diagonal') { for (let o = -60; o <= 60; o += 3.4) rib(45, o); }
-  else if (tipo === 'diamante') { for (let o = -60; o <= 60; o += 3.4) { rib(45, o); rib(-45, o); } }
-  else if (tipo === 'pontos') {
-    for (let y = y0, j = 0; y <= y1; y += 3.4, j++)
-      for (let x = x0 + (j % 2) * 1.7; x <= x1; x += 3.4) partes.push(disco(W, x, y, 0.85, 28));
-  } else if (tipo === 'ondas') {
-    for (let y = y0; y <= y1; y += 3.6) {
-      let prev = null;
-      for (let x = x0; x <= x1; x += 2.2) {
-        const p = [x, y + 0.95 * Math.sin((x - x0) / 7.2 * 2 * Math.PI)];
-        if (prev) partes.push(capsula(W, prev[0], prev[1], p[0], p[1], 1.15));
-        prev = p;
-      }
-    }
-  } else if (tipo === 'hexagonos') {
-    const R = 2.6, w = 1.0; // anel hexagonal (parede ~1,0), favo
-    const hex = (hx, hy, r) => new W.CrossSection([Array.from({ length: 6 }, (_, i) => {
-      const a = Math.PI / 3 * i + Math.PI / 6; return [hx + r * Math.cos(a), hy + r * Math.sin(a)];
-    })]);
-    const dx = Math.sqrt(3) * R, dy = 1.5 * R;
-    for (let row = 0, y = y0; y <= y1 + R; y += dy, row++)
-      for (let x = x0 + (row % 2) * dx / 2; x <= x1 + R; x += dx)
-        partes.push(hex(x, y, R).subtract(hex(x, y, R - w)));
-  }
-  if (!partes.length) return null;
-  let pad = partes[0];
-  for (let i = 1; i < partes.length; i++) pad = pad.add(partes[i]);
-  const recortado = pad.intersect(zona);
-  return recortado.isEmpty() ? null : recortado;
-}
 
 export default {
   id: 'letra_articulada',
@@ -278,7 +234,7 @@ export default {
       if (texturado) {
         const zona = shape.offset(-0.7, 'Round', 2, 32);
         const pad = zona.isEmpty() ? null : padraoTextura(W, zona, textura);
-        if (pad) faceM = faceM.add(pad.extrude(0.45).translate([0, 0, T - 0.05]));
+        if (pad) faceM = faceM.add(pad.extrude(RELEVO_TEXTURA[textura] + 0.05).translate([0, 0, T - 0.05]));
       }
       pieces.push({
         nome: `Faixa ${i + 1}`,
